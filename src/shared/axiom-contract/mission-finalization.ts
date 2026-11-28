@@ -34,6 +34,7 @@ export const FinalizationStopReasonSchema = z.enum([
 ])
 const facts = {
   targetBranch: z.string().min(1),
+  targetRef: z.string().min(1).optional(),
   targetHead: GitObjectIdSchema.optional(),
   integrationHead: GitObjectIdSchema.optional(),
   gate: FinalizationGateSchema.optional()

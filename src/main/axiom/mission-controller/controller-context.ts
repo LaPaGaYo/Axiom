@@ -28,6 +28,9 @@ export const MISSION_CONTROLLER_ERROR_CODES = [
   'synthetic_session_id_invalid',
   'mission_target_busy',
   'repository_not_local',
+  'target_remote_unavailable',
+  'target_remote_branch_missing',
+  'target_local_ahead',
   'axiom_schema_newer'
 ] as const
 

@@ -1,6 +1,7 @@
 import { seedCodexTestAccount } from './codex-test-account'
 import { seedClaudeTestAccount } from './claude-test-account'
 import { desktopCall } from './axiom-desktop-call'
+import { setupFixtureRemote, type FixtureRemote } from './axiom-fixture-remote'
 import { readGoalFile } from '../../../src/cli/handlers/axiom/input-files'
 import { DEFAULT_MISSION_POLICY } from '../../../src/shared/axiom-contract/mission-objects'
 import { spawnSync } from 'node:child_process'
@@ -91,10 +92,12 @@ export async function withFixtureMission(
     ledgerPath: string
     temp: string
     releaseWorkers: () => void
+    remote?: FixtureRemote
     restart?: (options?: FixtureRestartOptions) => Promise<Page>
   }) => Promise<void>,
   options: FixtureTaskOptions & {
     planner?: boolean
+    remote?: 'keep' | 'private'
     holdWorkers?: boolean
     restart?: boolean
     runVerification?: boolean
@@ -156,6 +159,7 @@ process.exit(require('node:child_process').spawnSync(process.execPath, [${JSON.s
     git(['clone', '--no-hardlinks', '--branch', 'main', realpathSync(source), clone])
     expect(git(['-C', clone, 'rev-parse', 'HEAD'])).toBe(FIXTURE_COMMIT)
     expect(git(['-C', clone, 'rev-parse', 'fixture-v1^{commit}'])).toBe(FIXTURE_COMMIT)
+    const remote = setupFixtureRemote(git, clone, temp, options.remote)
     if (provider === 'claude') {
       seedClaudeTestAccount(session.userDataDir)
     } else if (!options.noCodexAccount) {
@@ -251,6 +255,7 @@ process.exit(require('node:child_process').spawnSync(process.execPath, [${JSON.s
       userData,
       ledgerPath,
       temp,
+      remote,
       ...(options.restart
         ? {
             restart: async (restartOptions?: FixtureRestartOptions) => {

@@ -1,4 +1,5 @@
 import { ensureIntegrationBase } from '../../../../axiom/execution/integration-base'
+import { prepareRemoteTarget } from '../../../../axiom/integration/target-remote-start'
 import { deliverMission } from '../../../../axiom/delivery/mission-deliver'
 import { MissionControllerError } from '../../../../axiom/mission-controller/controller-context'
 import { isLocalVerificationRepository } from '../../../../axiom/verification/verification-checks'
@@ -135,10 +136,17 @@ export const AXIOM_MISSION_METHODS = [
           reason: 'The Mission repository must be on this machine before it can start.'
         })
       }
+      const target = await prepareRemoteTarget({
+        repoPath: mission.repoPath,
+        targetBranch: mission.targetBranch,
+        missionId: mission.id,
+        acknowledgeLocalAhead: p.acknowledgeLocalAhead
+      })
       const base = await ensureIntegrationBase({
         repoPath: mission.repoPath,
         targetBranch: mission.targetBranch,
-        missionId: mission.id
+        missionId: mission.id,
+        ...(target ? { target: target.head } : {})
       })
       store.appendAuditEvent({
         missionId: mission.id,
@@ -147,7 +155,7 @@ export const AXIOM_MISSION_METHODS = [
         objectId: mission.id,
         event: base.created ? 'integration.base_created' : 'integration.base_reused',
         before: null,
-        after: { sha: base.sha }
+        after: { sha: base.sha, ...(target ? { target } : {}) }
       })
       return { mission: missionSummary(missions.startExecution(p.missionId), store) }
     }
