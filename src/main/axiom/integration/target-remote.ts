@@ -20,15 +20,16 @@ export async function resolveTargetRemote(
       cwd,
       [
         'for-each-ref',
-        '--format=%(refname)|%(upstream)|%(upstream:remotename)|%(upstream:remoteref)',
+        '--format=%(refname)%00%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)',
         local
       ],
       true
     )
     // A literal pattern also matches descendants; only the exact local target counts.
+    // NUL separates the fields because branch and remote names may contain any visible separator.
     const entry = output
       .split('\n')
-      .map((line) => line.trim().split('|'))
+      .map((line) => line.split('\0'))
       .find(([ref]) => ref === local)
     if (!entry) {
       return null
@@ -38,7 +39,8 @@ export async function resolveTargetRemote(
       return null
     }
     if (remote && remoteRef.startsWith('refs/heads/')) {
-      return ref.startsWith('refs/remotes/')
+      // A wildcard merge value names no single branch; fetching it would bring every branch.
+      return ref.startsWith('refs/remotes/') && !ref.includes('*') && !remoteRef.includes('*')
         ? { remote, branch: remoteRef.slice('refs/heads/'.length), ref, configured: true }
         : null
     }

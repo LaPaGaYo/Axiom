@@ -519,11 +519,11 @@ Task stage 决定入口，所以刚取消 Task 的 worker 可能尚在停止，�
 
 D92 j：开始与收尾各抓取目标分支的远端对应分支，集成分支以抓到的提交为准，本地同名分支不动；执行中不追目标（D92 e）。规划仍在开始之前读取本地分支。
 
-解析只执行一次 `for-each-ref --format=%(refname)|%(upstream)|%(upstream:remotename)|%(upstream:remoteref) refs/heads/<B>`，只认 ref 名恰为 `refs/heads/<B>` 的行，忽略 `<B>/...`。没有该行就没有对应分支；只有远端存在的分支不能作为 0.1 的目标，开始仍由原路径报 `target_branch_not_found`。
+解析只执行一次 `for-each-ref --format=%(refname)%00%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref) refs/heads/<B>`（字段以 NUL 分隔：分支名与 remote 名可以含 `|` 这类字符），只认 ref 名恰为 `refs/heads/<B>` 的行，忽略 `<B>/...`。没有该行就没有对应分支；只有远端存在的分支不能作为 0.1 的目标，开始仍由原路径报 `target_branch_not_found`。
 
-有上游且 remote 非空、非 `.`、远端 ref 以 `refs/heads/` 开头时，原样采用该 remote、远端分支名与 git 报的 tracking ref（可与本地分支名不同，tracking ref 不必已经存在）。tracking ref 不以 `refs/remotes/` 开头则不抓取。上游是本地分支（remote 为 `.`）也按没有对应分支走。git 没显示上游时，读取 `git remote`，只尝试名字恰为 `origin` 的远端及同名分支 `B`，tracking ref 为 `refs/remotes/origin/<B>`；没有 origin 就没有对应分支。URL 上游或未配置的 remote 名由 git 显示为空，也走此 fallback。所有新增读取经 `readIntegrationGit(..., true)`。
+有上游且 remote 非空、非 `.`、远端 ref 以 `refs/heads/` 开头时，原样采用该 remote、远端分支名与 git 报的 tracking ref（可与本地分支名不同，tracking ref 不必已经存在）。tracking ref 不以 `refs/remotes/` 开头则不抓取；远端 ref 或 tracking ref 含 `*`（上游被手工写成通配）也不抓取，否则那一条 fetch 会取回所有分支。上游是本地分支（remote 为 `.`）也按没有对应分支走。git 没显示上游时，读取 `git remote`，只尝试名字恰为 `origin` 的远端及同名分支 `B`，tracking ref 为 `refs/remotes/origin/<B>`；没有 origin 就没有对应分支。URL 上游或未配置的 remote 名由 git 显示为空，也走此 fallback。所有新增读取经 `readIntegrationGit(..., true)`。
 
-唯一抓取命令为 `git <withHooklessGit hooks> -c maintenance.auto=false -c maintenance.commit-graph.auto=0 -c gc.auto=0 fetch --no-tags -- <remote> +refs/heads/<branch>:<tracking ref>`。`withHooklessGit` 配置 timeout 60 000 ms、confine false；经 `gitExecFileAsync`（内核关闭凭证交互）与 `retryOnGitLockContention`（锁竞争短重试），不加其它参数、refspec、标签或 prune。每次调用都执行，无缓存；成功后立即 `rev-parse --verify <tracking ref>^{commit}`，再把不可变提交 id 交给创建与祖先检查，避免后续别人 fetch 改变基线与审计的对应。
+唯一抓取命令为 `git <withHooklessGit hooks> -c maintenance.auto=false -c maintenance.commit-graph.auto=0 -c gc.auto=0 fetch --no-tags --no-recurse-submodules -- <remote> +refs/heads/<branch>:<tracking ref>`（不递归子模块：git 默认会在取回的提交改了子模块指针时顺带取已检出的子模块，子模块取失败会让整条 fetch 失败，而 Mission 只需要这一条分支）。`withHooklessGit` 配置 timeout 60 000 ms、confine false；经 `gitExecFileAsync`（内核关闭凭证交互）与 `retryOnGitLockContention`（锁竞争短重试），不加其它参数、refspec、标签或 prune。每次调用都执行，无缓存；成功后立即 `rev-parse --verify <tracking ref>^{commit}`，再把不可变提交 id 交给创建与祖先检查，避免后续别人 fetch 改变基线与审计的对应。
 
 不用内核 fetch controller：它会在 30 秒缓存内跳过抓取、把失败压成一个词且 remote 前没有 `--`，不能满足每次必取与区分缺分支/连接失败的合同。不用内核 upstream resolver：它只问当前检出的分支、`@{u}` 依赖 tracking ref 已存在，且会把 origin 上不同名的上游替换成当前分支同名目标。其余内核 helper 直接调用，不复制。
 

@@ -27,6 +27,8 @@ export async function fetchTargetRemote(cwd: string, target: TargetRemote): Prom
             ...GIT_FETCH_SKIP_AUTO_MAINTENANCE_CONFIG_ARGS,
             'fetch',
             '--no-tags',
+            // Submodules are not part of the target; their fetch failing would fail this one.
+            '--no-recurse-submodules',
             '--',
             target.remote,
             `+refs/heads/${target.branch}:${target.ref}`

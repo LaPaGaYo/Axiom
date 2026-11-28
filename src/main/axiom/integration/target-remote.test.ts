@@ -41,7 +41,7 @@ it('resolves the configured upstream of the target branch as its remote counterp
     r.repo,
     [
       'for-each-ref',
-      '--format=%(refname)|%(upstream)|%(upstream:remotename)|%(upstream:remoteref)',
+      '--format=%(refname)%00%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)',
       'refs/heads/target'
     ],
     true
@@ -79,6 +79,25 @@ it('ignores a branch below the target name when the target branch itself is abse
   expect(read).toHaveBeenCalledTimes(1)
 })
 
+it('reads a target branch name with a vertical bar and takes a wildcard upstream as no counterpart', async () => {
+  const read = vi.spyOn(reads, 'readIntegrationGit')
+  const line = (...fields: string[]) => `${fields.join('\0')}\n`
+  read.mockResolvedValueOnce(
+    line('refs/heads/a|b', 'refs/remotes/o|p/a|b', 'o|p', 'refs/heads/a|b')
+  )
+  expect(await resolveTargetRemote('/repository', 'a|b')).toEqual({
+    remote: 'o|p',
+    branch: 'a|b',
+    ref: 'refs/remotes/o|p/a|b',
+    configured: true
+  })
+  read.mockResolvedValueOnce(
+    line('refs/heads/main', 'refs/remotes/origin/*', 'origin', 'refs/heads/*')
+  )
+  expect(await resolveTargetRemote('/repository', 'main')).toBeNull()
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
 it('fetches only the counterpart branch and no tags and leaves the local branch alone', async () => {
   const r = await fixture()
   const head = await r.advanceRemote()
@@ -94,6 +113,7 @@ it('fetches only the counterpart branch and no tags and leaves the local branch 
       ...GIT_FETCH_SKIP_AUTO_MAINTENANCE_CONFIG_ARGS,
       'fetch',
       '--no-tags',
+      '--no-recurse-submodules',
       '--',
       'origin',
       '+refs/heads/main:refs/remotes/origin/main'
