@@ -492,7 +492,7 @@ Mission 的 `branch` 是由执行器的 `integrationHeadRef` 去掉 `refs/heads/
 
 每轮调度先调用 `requestFinalization`，在同一个写事务内重新读取 Mission 与它的全部 Task 行：EXECUTING 且每项都属于 `TERMINAL_TASK_STAGES`（INTEGRATED 或 CANCELED）、至少一个 INTEGRATED 时，由 MissionController 写 `mission.status` 进入 FINALIZING，并以 Mission id 为 key 入队 `mission.finalize`。没有 Task 或全取消时保持 EXECUTING；其它状态和不存在的 id 不写入。已经 FINALIZING 时，只在 effect 缺失或不是 pending / running 时重新入队，不重写状态或审计。请求失败只警告身份，不带错误内容，调度继续。Task stage 是同步的权威：不读没有 state 列的 Attempt binding，也不等待异步 worker/liveness 投影；最后一次 promotion 已提交 INTEGRATED 时，integration.apply 仍 running 不挡收尾。
 
-执行器先按顺序只读 Git：先经 `readIntegrationHead` 读集成分支并与 `recordedIntegrationHead` 比对（没有记录也不接受），再在 kernel 查到的本地仓库用 `readIntegrationGit` 读取 `refs/heads/<target>^{commit}`，最后用 `merge-base --is-ancestor` 检查目标头是否已被集成头包含。两次直接 git 读取都沿用 allowParentRepository=true；不存在的目标 ref 和非祖先只识别 exit code 1，其它失败抛给 outbox。门禁全部通过后，执行器写入一份 CompletionReport Artifact（M4-10），再记录 ready。Git 读取、报告构建或存储失败都走三次尝试、两次退避（1 s、5 s），orphan 重试；没有新的 timer、git 环境、ref 或 worktree 写入。
+执行器先按顺序只读 Git：先经 `readIntegrationHead` 读集成分支并与 `recordedIntegrationHead` 比对（没有记录也不接受），再在 kernel 查到的本地仓库解析并抓取远端目标（见 Remote target（REMOTE-1a））；没有对应分支时仍用 `readIntegrationGit` 读取 `refs/heads/<target>^{commit}`，最后用 `merge-base --is-ancestor` 检查目标头是否已被集成头包含。读取沿用 allowParentRepository=true；本地目标 ref 不存在和非祖先只识别 exit code 1，其它失败抛给 outbox。门禁全部通过后，执行器写入一份 CompletionReport Artifact（M4-10），再记录 ready。Git 读取、报告构建或存储失败都走三次尝试、两次退避（1 s、5 s），orphan 重试；远端抓取之外不增加写入或 timer。
 
 完成门是独立模块的同步纯读函数，现有八项；逐项评估，不在失败项处退出，证据数组各截到 200 条：
 
@@ -514,6 +514,40 @@ Mission 的 `branch` 是由执行器的 `integrationHeadRef` 去掉 `refs/heads/
 限制：目标漂移只停在 FINALIZING，M4-6b 才对齐，工作留在集成分支；失败门直到原因改变才会通过，只有取消动作可用，取消 Task 独占的标准或原计划从未覆盖的标准尤其如此。M4-7a 为新的 READY_FOR_APPROVAL 请求 delivery Approval，M4-7b 已提供桌面批准或拒绝；等待期间不主动重读报告或两个提交，grant 已比对当前收尾记录，M4-8a delivery 再比对 git 并按授权交付。收尾执行器本身不交付；M4-10 增加 CompletionReport Artifact、存储合同及 artifact list 的种类过滤，保留旧记录的读取兼容；不改变界面字符串、数据库 schema 或 CLI，仍不使用 FINALIZING → EXECUTING；M4-8a 仅在交付时目标分支变化或消失后使用 READY_FOR_APPROVAL → FINALIZING。
 
 Task stage 决定入口，所以刚取消 Task 的 worker 可能尚在停止，但不能改变终态 Task；mailbox consumer 保留到下次 pause、cancel 或 restart。FINALIZING 和 READY_FOR_APPROVAL 继续占用 repository 与 target branch，取消前其它 Mission 不能在同一组合启动。pause/resume 与 effect 重叠可暂时留下无记录的 FINALIZING，等下一次 sweep；恢复进程后 stopped Mission 也等 sweep，最多一分钟。旧 build 读到未知 effect kind 会停止 outbox，目前没有发布版本。
+
+### Remote target（REMOTE-1a）
+
+D92 j：开始与收尾各抓取目标分支的远端对应分支，集成分支以抓到的提交为准，本地同名分支不动；执行中不追目标（D92 e）。规划仍在开始之前读取本地分支。
+
+解析只执行一次 `for-each-ref --format=%(refname)%00%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref) refs/heads/<B>`（字段以 NUL 分隔：分支名与 remote 名可以含 `|` 这类字符），只认 ref 名恰为 `refs/heads/<B>` 的行，忽略 `<B>/...`。没有该行就没有对应分支；只有远端存在的分支不能作为 0.1 的目标，开始仍由原路径报 `target_branch_not_found`。
+
+有上游且 remote 非空、非 `.`、远端 ref 以 `refs/heads/` 开头时，原样采用该 remote、远端分支名与 git 报的 tracking ref（可与本地分支名不同，tracking ref 不必已经存在）。tracking ref 不以 `refs/remotes/` 开头则不抓取；远端 ref 或 tracking ref 含 `*`（上游被手工写成通配）也不抓取，否则那一条 fetch 会取回所有分支。上游是本地分支（remote 为 `.`）也按没有对应分支走。git 没显示上游时，读取 `git remote`，只尝试名字恰为 `origin` 的远端及同名分支 `B`，tracking ref 为 `refs/remotes/origin/<B>`；没有 origin 就没有对应分支。URL 上游或未配置的 remote 名由 git 显示为空，也走此 fallback。所有新增读取经 `readIntegrationGit(..., true)`。
+
+唯一抓取命令为 `git <withHooklessGit hooks> -c maintenance.auto=false -c maintenance.commit-graph.auto=0 -c gc.auto=0 fetch --no-tags --no-recurse-submodules -- <remote> +refs/heads/<branch>:<tracking ref>`（不递归子模块：git 默认会在取回的提交改了子模块指针时顺带取已检出的子模块，子模块取失败会让整条 fetch 失败，而 Mission 只需要这一条分支）。`withHooklessGit` 配置 timeout 60 000 ms、confine false；经 `gitExecFileAsync`（内核关闭凭证交互）与 `retryOnGitLockContention`（锁竞争短重试），不加其它参数、refspec、标签或 prune。每次调用都执行，无缓存；成功后立即 `rev-parse --verify <tracking ref>^{commit}`，再把不可变提交 id 交给创建与祖先检查，避免后续别人 fetch 改变基线与审计的对应。
+
+不用内核 fetch controller：它会在 30 秒缓存内跳过抓取、把失败压成一个词且 remote 前没有 `--`，不能满足每次必取与区分缺分支/连接失败的合同。不用内核 upstream resolver：它只问当前检出的分支、`@{u}` 依赖 tracking ref 已存在，且会把 origin 上不同名的上游替换成当前分支同名目标。其余内核 helper 直接调用，不复制。
+
+开始的三个拒绝均为 `MissionControllerError`，data 共同含 `{ missionId, remote, branch, reason }`，reason 是固定英文句子：
+
+| code | 额外 data | reason |
+|---|---|---|
+| `target_remote_unavailable` | `failure`: `authentication` / `unreachable` / `repository` / `timeout` / `reference_lock` / `local_reference` / `unknown` | The remote target could not be fetched; check remote access and retry. |
+| `target_remote_branch_missing` | 无；仅显式上游缺失 | The configured upstream branch no longer exists on the remote; restore it or correct the upstream and retry. |
+| `target_local_ahead` | `ahead`, `behind` 两个数字 | The local target branch has commits absent from the remote; acknowledge their exclusion to start. |
+
+`isMissingRemoteRefGitError` 判定缺分支；显式上游缺失拒绝开始，origin fallback 缺失则回到原本地路径，绝不读取残留 tracking ref。抓取拒绝只被检查，不传给日志、异常 cause、审计或 RPC；错误内容可能有凭证，输出只有固定分类。timeout 优先用 `GitCommandTimeoutError`，其它只按 stderr 分类，未知为 unknown。新增本地读取或计数解析失败为固定句子的 `integration_base_unavailable`。
+
+抓取成功后 `rev-list --left-right --count refs/heads/<B>...<fetched commit>` 经 `parseGitRevListAheadBehindCounts` 得出 ahead/behind；ahead 非零必须显式传 `acknowledgeLocalAhead: true`，只确认知道本地独有提交不进 Mission，不合并它们。拒绝不写审计、Mission 仍 PLANNED，可重试；此时只有 fetch 改过仓库。已有集成分支必须是抓到提交的祖先才能沿用。
+
+基线事件仍叫 `integration.base_created` / `integration.base_reused`。没有对应分支时 after 恰为 `{ sha }`；有时增加 `target: { ref, remote, branch, head, ahead, behind }`，ref 为完整 tracking ref、head 为抓到提交，仅在 ahead 非零且已确认时再带 `acknowledgedLocalAhead: true`。
+
+收尾先照旧核对集成头与审计，然后解析并再次抓取。成功后以抓到提交为 targetHead 做原祖先检查；本地独有提交不阻塞，远端独有提交导致 `target_branch_moved`。显式上游缺失记录 `target_branch_not_found`；fallback 缺失回原本地路径。有对应分支的 ready、target_branch_moved、completion_gate_failed、上游缺失的 target_branch_not_found，以及记录事务改写的 integration_head_unexpected 都带可选 `targetRef`（非空完整 tracking ref）。早于解析的集成头拒绝与没有对应分支的记录不增加字段。读模型与 CompletionReport 不改。
+
+收尾抓取失败抛出固定句子 `The remote target could not be fetched during finalization: <failure>.`，由现有 outbox 三次尝试后记录 `finalization_unavailable`，下轮调度再次尝试。页面只显示 finalization_unavailable，带 failure 词的固定句子留在 effect 的 last error。停留 FINALIZING 就每轮抓取；挂起的 fetch 每次尝试最多一分钟（锁竞争可按内核规则重试）。
+
+交付不变：任何 remote 仍导致 `remote_configured`，交付前抓取属于 REMOTE-2a。本 Task 不 push、不建 PR、不改 Mission 状态机、不加停止原因、不改报告、CLI、renderer 或内核；不在规划或执行中 fetch，也不把远端提交合入集成分支（REMOTE-5）。
+
+已知限制：有 origin 时即便目标从未推送，origin 不可达也无法开始；无上游只试 origin。页面尚不能发送 acknowledgement（REMOTE-1b），所以 target_local_ahead 在页面还没有继续入口。旧 build 不能读取带 targetRef 的严格记录。远端自己打印 git 的缺分支措辞会被当成缺分支。无对应分支的行为、调用参数与持久记录保持原样。
 
 ### Completion report（M4-10）
 
@@ -645,13 +679,13 @@ The unchanged `redactContext` and `detectSecretPatterns` functions and their tes
 
 ### Attempt launch（M2-05）
 
-`axiom.mission.start` RPC 在同步 `startExecution` 事务前，按 M4-0 的顺序执行：先调用 `MissionController.assertStartable`（只读、不启事务，共用 `mission-start-guard.ts` 的 `assertMissionStartable`）检查状态与目标占用，再以 `runtime.showRepo`（参数为 `id:${mission.repoId}`）读取仓库并用验证侧已有的 `isLocalVerificationRepository` 检查本机归属，然后 await `ensureIntegrationBase`，写 `integration.base_created` / `integration.base_reused`（`after: { sha }`），最后调用 `startExecution`。`startExecution` 在写事务的第一步重做同一检查，再移动状态、重算 readiness，并在提交后触发一次 `mission_start` 调度；同一目标只能有一个开始成功。
+`axiom.mission.start` RPC 在同步 `startExecution` 事务前，按 M4-0 的顺序执行：先调用 `MissionController.assertStartable`（只读、不启事务，共用 `mission-start-guard.ts` 的 `assertMissionStartable`）检查状态与目标占用，再以 `runtime.showRepo`（参数为 `id:${mission.repoId}`）读取仓库并用验证侧已有的 `isLocalVerificationRepository` 检查本机归属，然后解析并抓取远端目标（见 Remote target（REMOTE-1a）），await `ensureIntegrationBase`，写 `integration.base_created` / `integration.base_reused`（没有对应分支仍为 `after: { sha }`，有则增加 `target`），最后调用 `startExecution`。`startExecution` 在写事务的第一步重做同一检查，再移动状态、重算 readiness，并在提交后触发一次 `mission_start` 调度；同一目标只能有一个开始成功。
 
 状态检查优先：既非 `PLANNED` 也非 `EXECUTING` 返回 `illegal_transition`，data 为 `{ missionId, from: <status>, to: 'EXECUTING' }`；已经 `EXECUTING` 返回 `stale_state`，data 为 `{ missionId, from: 'PLANNED', to: 'EXECUTING', actual: 'EXECUTING' }`。目标被占返回 `mission_target_busy`，data 为 `{ missionId, heldBy: <holding Mission id>, repoPath, targetBranch, reason }`，reason 为 `Mission <holding Mission id> already occupies this repository and target branch.`。仓库不在本机返回 `repository_not_local`，data 为 `{ missionId, repoId, reason }`，reason 为 `The Mission repository must be on this machine before it can start.`。这两类拒绝经已有错误映射保留 code/data，页面显示 code 与 reason；状态、占用或本机检查拒绝时不调用 git、不写审计、Mission 不变。仓库已离开 catalog 时保留 `showRepo` 的错误。
 
 占用规则（原文）：**A Mission occupies its repository and target branch** when its status is `EXECUTING`, `REPLANNING`, `FINALIZING` or `READY_FOR_APPROVAL`, or when it is `PAUSED` or `BLOCKED` and its `previousStatus` is not one of `DRAFT`, `ANALYZING`, `PLAN_REVIEW`, `PLANNED` — so a Mission suspended twice (its `previousStatus` is itself `PAUSED` or `BLOCKED`) and one with no `previousStatus` count as occupying: when the row cannot say, the answer is the careful one. "Same repository" is the same `repoId` OR the same `repoPath`, compared as stored; "same target branch" is the same `targetBranch` string. The Missions are read with the existing `store.listMissions`; no new store method, no SQL. When several Missions occupy the target (possible only for rows written before this rule), `heldBy` is the first in the store's order, whichever that is.
 
-`ensureIntegrationBase` 先读 `refs/heads/axiom/integration/<missionId>`，不存在则读目标分支 HEAD 并 `git branch` 创建；存在时也先确认目标分支存在，再执行 `git merge-base --is-ancestor <existing sha> refs/heads/<targetBranch>`。退出 0 沿用原 SHA；退出 1 返回 `integration_base_unavailable`，消息为 `The integration base is not an ancestor of the target branch.`；其余失败同码、消息为 `Cannot read the integration base.`。两个路径缺少目标都返回 `target_branch_not_found`。不移动、重置或删除分支；失败的分支留给人删除或取消 Mission。检查与 start 分两步，同时开始的两个 Mission 可能都先得到分支和基线审计，其中一个在事务内被拒且仍为 `PLANNED`，其分支以后仍为目标祖先时可复用。Architecture §16.2 的旧 timeout 映射按下述 runtime-cap 规则解释。
+`ensureIntegrationBase` 可接受目标提交或完整 ref（REMOTE-1a）；不传时保持以下本地路径：先读 `refs/heads/axiom/integration/<missionId>`，不存在则读目标分支 HEAD 并 `git branch` 创建；存在时也先确认目标分支存在，再执行 `git merge-base --is-ancestor <existing sha> refs/heads/<targetBranch>`。退出 0 沿用原 SHA；退出 1 返回 `integration_base_unavailable`，消息为 `The integration base is not an ancestor of the target branch.`；其余失败同码、消息为 `Cannot read the integration base.`。两个路径缺少目标都返回 `target_branch_not_found`。不移动、重置或删除分支；失败的分支留给人删除或取消 Mission。检查与 start 分两步，同时开始的两个 Mission 可能都先得到分支和基线审计，其中一个在事务内被拒且仍为 `PLANNED`，其分支以后仍为目标祖先时可复用。Architecture §16.2 的旧 timeout 映射按下述 runtime-cap 规则解释。
 
 启动顺序：读取已绑定 AgentSpec / ContextPackage render → 校验 Run/Task 与 prompt 大小 → `resolveAttemptBaseline` → 经现有 `createManagedWorktree` 预创建 `axiom/attempt/<taskId>/<seq>`（不传 startupAgent）→ 校验修复基线 HEAD、必要时重开 Orca task → 直接调 `startLocalWorker` → CAS 回填 `attempt_bindings.dispatch_id` → audit / stage settlement。没有 `worktree_id` side-table 列；worktree id 写入启动 audit，读接口经 fleet 的 dispatch/workspace 读取。
 

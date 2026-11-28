@@ -6,6 +6,8 @@ import type { EffectOutbox } from '../outbox/effect-outbox'
 import { readIntegrationHead, type IntegrationRuntime } from '../integration/integration-scratch'
 import { integrationRepository, recordedIntegrationHead } from '../integration/integration-head'
 import { readIntegrationGit } from '../integration/integration-merge'
+import { resolveTargetRemote } from '../integration/target-remote'
+import { fetchTargetRemote } from '../integration/target-remote-fetch'
 import { finalizationEntry } from '../read-models/finalization-reads'
 import { completionGate } from './completion-gate'
 import { recordFinalization } from './finalization-record'
@@ -38,21 +40,46 @@ export async function executeFinalization(deps: FinalizationDependencies, missio
   const record = (outcome: FinalizationOutcome) =>
     recordFinalization(store, db, missions, missionId, outcome, entry)
   const integrationHead = await readIntegrationHead(runtime, mission)
-  const heads = { targetBranch: mission.targetBranch, integrationHead }
+  const heads: { targetBranch: string; integrationHead: string; targetRef?: string } = {
+    targetBranch: mission.targetBranch,
+    integrationHead
+  }
   if (recordedIntegrationHead(store, missionId) !== integrationHead) {
     record({ ...heads, outcome: 'stopped', reason: 'integration_head_unexpected' })
     return 'done' as const
   }
   const cwd = await integrationRepository(runtime, mission)
+  const target = await resolveTargetRemote(cwd, mission.targetBranch)
+  let remoteHead: string | undefined
+  if (target) {
+    const fetched = await fetchTargetRemote(cwd, target)
+    if (fetched.status === 'failed') {
+      throw new Error(
+        `The remote target could not be fetched during finalization: ${fetched.failure}.`
+      )
+    }
+    if (fetched.status === 'fetched' || target.configured) {
+      heads.targetRef = target.ref
+    }
+    if (fetched.status === 'missing' && target.configured) {
+      record({ ...heads, outcome: 'stopped', reason: 'target_branch_not_found' })
+      return 'done' as const
+    }
+    if (fetched.status === 'fetched') {
+      remoteHead = fetched.head
+    }
+  }
   let targetHead: string
   try {
-    targetHead = (
-      await readIntegrationGit(
-        cwd,
-        ['rev-parse', '--verify', '--quiet', `refs/heads/${mission.targetBranch}^{commit}`],
-        true
-      )
-    ).trim()
+    targetHead =
+      remoteHead ??
+      (
+        await readIntegrationGit(
+          cwd,
+          ['rev-parse', '--verify', '--quiet', `refs/heads/${mission.targetBranch}^{commit}`],
+          true
+        )
+      ).trim()
   } catch (error) {
     if (!exitedOne(error)) {
       throw error

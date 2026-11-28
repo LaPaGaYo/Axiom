@@ -35,7 +35,8 @@ import {
   MissionCreateParams,
   MissionDeliverParams,
   MissionListParams,
-  MissionPlanParams
+  MissionPlanParams,
+  MissionStartParams
 } from '../axiom-contract/mission-params'
 import { MissionPendingParams } from '../axiom-contract/mission-pending'
 import {
@@ -868,7 +869,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'axiom.mission.plan': MissionPlanParams,
   'axiom.mission.resume': MissionCancelParams,
   'axiom.mission.show': MissionPlanParams,
-  'axiom.mission.start': MissionPlanParams,
+  'axiom.mission.start': MissionStartParams,
   'axiom.mission.usage': MissionUsageParams,
   'axiom.namespace.get': null,
   'axiom.plan.approve': PlanApproveParams,

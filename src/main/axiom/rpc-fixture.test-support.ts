@@ -1,4 +1,5 @@
 import * as integrationBase from './execution/integration-base'
+import * as targetRemote from './integration/target-remote'
 import * as detection from '../preflight/agent-detection'
 import { randomUUID } from 'node:crypto'
 import { vi } from 'vitest'
@@ -13,6 +14,7 @@ import { goal, policy } from '../../shared/axiom-contract/contract-fixtures.test
 export const createParams = { repo: 'fixture', targetBranch: 'main', goal, policy }
 
 export function rpcFixture(dbPath = ':memory:') {
+  vi.spyOn(targetRemote, 'resolveTargetRemote').mockResolvedValue(null)
   vi.spyOn(integrationBase, 'ensureIntegrationBase').mockResolvedValue({
     sha: 'fixture-head',
     created: true

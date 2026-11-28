@@ -23,7 +23,9 @@ export const MissionDeliverParams = z.strictObject({
   missionId: AxiomIdSchema,
   approvalId: AxiomIdSchema
 })
-export const MissionStartParams = MissionShowParams
+export const MissionStartParams = MissionShowParams.extend({
+  acknowledgeLocalAhead: z.boolean().optional()
+})
 export const MissionPlanParams = MissionShowParams
 export const MissionPlanResponseSchema = z.object({
   attempt: z.object({

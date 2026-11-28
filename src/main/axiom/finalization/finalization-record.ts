@@ -33,6 +33,7 @@ export function recordFinalization(
     ) {
       outcome = {
         targetBranch: outcome.targetBranch,
+        ...(outcome.targetRef ? { targetRef: outcome.targetRef } : {}),
         targetHead: outcome.targetHead,
         integrationHead: outcome.integrationHead,
         outcome: 'stopped',

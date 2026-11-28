@@ -8,9 +8,11 @@ export async function ensureIntegrationBase(input: {
   repoPath: string
   targetBranch: string
   missionId: string
+  target?: string
 }) {
   const options = gitOptionsForWorktree(input.repoPath)
   const branch = `axiom/integration/${input.missionId}`
+  const target = input.target ?? `refs/heads/${input.targetBranch}`
   let existingSha: string | undefined
   try {
     const { stdout } = await gitExecFileAsync(
@@ -29,18 +31,13 @@ export async function ensureIntegrationBase(input: {
   }
   let sha: string
   try {
-    sha = (
-      await gitExecFileAsync(['rev-parse', '--verify', `refs/heads/${input.targetBranch}`], options)
-    ).stdout.trim()
+    sha = (await gitExecFileAsync(['rev-parse', '--verify', target], options)).stdout.trim()
   } catch {
     throw new OrchestrationError('target_branch_not_found', 'Mission target branch was not found.')
   }
   if (existingSha !== undefined) {
     try {
-      await gitExecFileAsync(
-        ['merge-base', '--is-ancestor', existingSha, `refs/heads/${input.targetBranch}`],
-        options
-      )
+      await gitExecFileAsync(['merge-base', '--is-ancestor', existingSha, target], options)
     } catch (error) {
       const notAncestor =
         typeof error === 'object' && error !== null && 'code' in error && error.code === 1

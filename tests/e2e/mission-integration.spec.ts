@@ -393,6 +393,7 @@ test('M4-2b: a verified Task is integrated and its dependent Task runs from the 
     },
     {
       taskIds: ['T01', 'T04'],
+      remote: 'keep',
       acceptanceCriteria: [passing],
       holdWorkers: true,
       runVerification: true,
