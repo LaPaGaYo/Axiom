@@ -1,5 +1,9 @@
 import type { z } from 'zod'
-import type { Policy, RoutingPolicySchema } from '../../../../shared/axiom-contract/mission-objects'
+import type {
+  Effort,
+  Policy,
+  RoutingPolicySchema
+} from '../../../../shared/axiom-contract/mission-objects'
 import {
   PolicyUpdateParams,
   type ProviderEligibilitySchema
@@ -10,16 +14,33 @@ type RoutingInput = z.input<typeof RoutingPolicySchema>
 export type ProviderEligibility = z.infer<typeof ProviderEligibilitySchema>
 export type ProvidersDraft = {
   planner: string | null
+  plannerModel: string | null
+  plannerEffort: Effort | null
   worker: string | null
+  workerModel: string | null
+  workerEffort: Effort | null
   disallowed: string[]
   certified: boolean
 }
-export const PROVIDER_FIELDS = ['planner', 'worker', 'disallowed', 'certified'] as const
+export const PROVIDER_FIELDS = [
+  'planner',
+  'plannerModel',
+  'plannerEffort',
+  'worker',
+  'workerModel',
+  'workerEffort',
+  'disallowed',
+  'certified'
+] as const
 
 export function openProvidersDraft(routing?: Policy['routing'] | null): ProvidersDraft {
   return {
     planner: routing?.roles.planner?.provider ?? null,
+    plannerModel: routing?.roles.planner?.model || null,
+    plannerEffort: routing?.roles.planner?.effort ?? null,
     worker: routing?.roles.worker?.provider ?? null,
+    workerModel: routing?.roles.worker?.model || null,
+    workerEffort: routing?.roles.worker?.effort ?? null,
     disallowed: [...(routing?.disallowedProviders ?? [])],
     certified: routing?.requireCertified ?? false
   }
@@ -71,15 +92,39 @@ export function buildProvidersUpdate(
   const roles: NonNullable<RoutingInput['roles']> = { ...policy.routing.roles }
   const routing: RoutingInput = { ...policy.routing, roles }
   for (const role of ['planner', 'worker'] as const) {
-    if (!changed.includes(role)) {
+    const modelField = `${role}Model` as const
+    const effortField = `${role}Effort` as const
+    if (
+      !changed.includes(role) &&
+      !changed.includes(modelField) &&
+      !changed.includes(effortField)
+    ) {
       continue
     }
     const next = { ...roles[role] }
-    const provider = draft[role]
-    if (provider === null) {
-      delete next.provider
-    } else {
-      next.provider = provider
+    if (changed.includes(role)) {
+      const provider = draft[role]
+      if (provider === null) {
+        delete next.provider
+      } else {
+        next.provider = provider
+      }
+    }
+    if (changed.includes(modelField)) {
+      const model = draft[modelField]
+      if (model === null) {
+        delete next.model
+      } else {
+        next.model = model
+      }
+    }
+    if (changed.includes(effortField)) {
+      const effort = draft[effortField]
+      if (effort === null) {
+        delete next.effort
+      } else {
+        next.effort = effort
+      }
     }
     if (Object.keys(next).length) {
       roles[role] = next

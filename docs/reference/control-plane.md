@@ -167,7 +167,7 @@ M3-06-2a-2 / D88：`agent-factory/account-cooldown.ts` 从所有 Mission 的 pen
 
 RulesEngine 只对 eligible 闭集排序：`routing.roles[role].provider` 最高，其次 Worker 的跨 provider 偏好，再次 preferredProviders（100 − index），然后 A 在 B 前，同分保持配置顺序。角色配置不能绕过过滤；不可用原因写入 selection 与 `agent_spec.created.roleProviderUnavailable`。`routing.crossProvider` 默认 true：Worker 以 active APPROVED PlanRevision 的 `provenance.actor` 为 planner provider，否则回退最新 Planner AgentSpec（同秒按 audit sequence），否则为空；有至少两个候选时优先不同 provider，只有一个时允许相同 provider。显式角色 provider 优先。selection.rationale 说明应用或回退原因，`agent_spec.created.crossProvider` 与执行组合保存 `{plannerProvider, applied}`。Factory 仍检查 DecisionEngine 返回的是 eligible 的完整排列。
 
-`routing.roles` 默认 `{}`，含可选 planner/worker `RoleRouting = {provider?, model?, effort?}`；`routing.requireCertified` 默认 false，保留 provisional 的开发流程。model 按 `roles[role].model ?? routing.models[provider] ?? 'policy-default'` 解析；不硬编码模型默认值，policy-default 使用订阅 harness 的默认模型。effort 支持 low/medium/high/xhigh，按角色显式值优先，否则 Planner=high、high 风险 Worker=high、其余 Worker=medium。OpenCode 仍使用 harness 默认模型。selection 的新增字段可选，历史 AgentSpec 可继续读取；routing 新字段有默认值，没有 RPC 参数形状变更。
+`routing.roles` 默认 `{}`，含可选 planner/worker `RoleRouting = {provider?, model?, effort?}`；`routing.requireCertified` 默认 false，保留 provisional 的开发流程。model 仅在角色未指定 provider 或实际选中的是角色自己的 provider 时先取 `roles[role].model`；角色指定了另一家时不取角色模型，随后均按 `routing.models[provider] ?? 'policy-default'` 回退（D82，Henry 2026-11-28 决定）；不硬编码模型默认值，policy-default 使用订阅 harness 的默认模型。effort 支持 low/medium/high/xhigh，按角色显式值优先，否则 Planner=high、high 风险 Worker=high、其余 Worker=medium。OpenCode 仍使用 harness 默认模型。selection 的新增字段可选，历史 AgentSpec 可继续读取；routing 新字段有默认值，没有 RPC 参数形状变更。
 
 AgentSpec 的预算只含本次 Attempt 的 maxRuntimeMinutes（Task → Mission → 45）与可选 maxTokens（Task → Mission），不含 maxAttempts。worker 复制验收标准、scope.allowedPaths 写权限和首段路径去重排序后的 capabilities；planner 固定 planning、空写权限与 planner-worktree。规范 JSON 按 schema 键序生成并 sha256 寻址；INSERT OR IGNORE 只在插入时追加 agent_spec.created，两者同一事务。Factory 不改 Task stage、readiness、权限许可或 attempt_bindings，不创建 worktree、不启动 Worker。
 
@@ -208,7 +208,7 @@ Keep editing 不调用写入并保留草稿；确认后才经 `mutate` 和客户
 没有 revision 检查，两个窗口同时保存可能逐键覆盖（本机 CLI 不能写 policy：`axiom.policy.update` 是 `desktop_only`，非桌面调用被 `caller_not_desktop` 拒绝，D78）；未编辑字段从页面最后一次读取重建，最多落后一个刷新周期，不保证保存瞬间的新鲜度。
 此表单能保留显式空列表但不能新建它，也不能修复不合 schema 的规则；第一次保存规则会把当前 schema 为缺省键提供的默认值显式写入存储（Control Plane 对任何规则更新都这样做），以后默认值改变不再影响这份 Mission 的这些值。
 命令除非空行外不额外检查，会按原文运行；策略改变不影响已经运行中的验证；本节不展示变更历史（audit 已记录），五种其它语言回退英文。
-routing 的四项设置、`providers` 答案及待处理项入口已由 `M3-09-4c-2c` 实现；其它 routing 键仍不展示或编辑，model 与 effort 仅随角色只读显示，不提供编辑控件。
+routing 的四项设置、`providers` 答案及待处理项入口已由 `M3-09-4c-2c` 实现；M3-09-4c-2d 增加角色 model 与 effort 的表单编辑，其它 routing 键仍不展示或编辑。
 
 ### Mission 页的 Providers 块与编辑（M3-09-4c-2c）
 
@@ -224,9 +224,11 @@ routing 的四项设置、`providers` 答案及待处理项入口已由 `M3-09-4
 表格说明这是打开表单时已保存策略的可用性，不随草稿变化；四个认证矩阵提供方无论安装与否始终由 Control Plane 列出，表格和选项不隐藏答案中的任何提供方，选项随后补齐答案未列出的已存角色提供方及 disallowed id，去重保序。
 策略只能改变 `disallowed` 与 `not_certified` 中 provisional 被仅认证开关挡住的部分；安装、Settings › Accounts 选账户、等待 cooldown 及角色或风险等级的资格不是这些字段能解决的，单元格只显示过滤器的首个原因，去掉它可能显露下一个。
 
-四个字段依次是 Planner、Workers（Select，Automatic 或提供方）、Allowed providers（逐项 Checkbox）与 Only certified combinations；允许选择当前不具资格的角色提供方，Control Plane 会改选其它 eligible 提供方并记录原因，无候选时 Task 等待，角色有任何相关 slot 被拒绝时显示这一提示并关联到 Select trigger。
+八个字段依次是 Planner、Planner model、Planner effort、Workers、Worker model、Worker effort（六个 Select），以及 Allowed providers（逐项 Checkbox）与 Only certified combinations；允许选择当前不具资格的角色提供方，Control Plane 会改选其它 eligible 提供方并记录原因，无候选时 Task 等待，角色有任何相关 slot 被拒绝时显示这一提示并关联到 Select trigger。
 `providers-draft.ts` 的 `buildProvidersUpdate(missionId, policy, opened, draft)` 对照打开时的草稿决定哪些字段变了，在保存时页面最后读到的 routing 副本上仅替换这些键，其余键原样携带，patch 只有 routing。
-角色只设置或删除 provider，原有 model 与 effort 即使换了 provider 也保留；删掉 provider 后没有其它键的角色从 roles 删除；disallowed 按集合比较，集合变了就写草稿整份列表，保留原有顺序、移除重新允许的项、新禁用项加到末尾；认证开关仅在变化时写入 requireCertified。
+角色仅设置或删除实际改变的 provider、model、effort 键，未编辑键取当前保存值；表单选择不同于打开时的 provider 会将 model 设回默认，effort 保留；角色删键后没有其它键时从 roles 删除；disallowed 按集合比较，集合变了就写草稿整份列表，保留原有顺序、移除重新允许的项、新禁用项加到末尾；认证开关仅在变化时写入 requireCertified。
+M3-09-4c-2d：每个角色的提供方下由 `MissionProvidersRoleFields.tsx` 显示模型与推理强度两个 Select；`role-model-options.ts` 从内核内置模型目录按顺序取 id 与名称，用启动本身的 `checkAgentLaunchModelPreferences` 筛选 Axiom 的四档力度，不另读主机或账户。选择不同于打开时的提供方（包括 Automatic）将模型设回 Provider default，选回原提供方恢复打开时的模型，均保留力度；选择模型保留可接受的力度，否则设回 Default。没有提供方时提示先选择提供方，模型控件禁用，但已存无提供方模型仍可清回默认；模型不提供力度时提示没有推理强度设置，力度控件禁用，但已存不支持的力度仍可清除；设置力度却没有模型时提示它只到达 macOS / Linux 上的 Codex、Claude Worker 及 Claude Planner，其余启动使用提供方默认。列表外的已存模型及模型不支持的已存力度仍显示并保留；字段说明通过 aria-describedby 关联控件。两个 Select 忽略未提供的值，因为真实 Select 在选项与值同时变化时会回报空值。已运行的 Attempt 保留其提供方、模型与力度。
+
 有效性由写入路径的 `PolicyUpdateParams` 解析决定，发送解析后的值，失败显示首条等宽错误；无变化、无 policy、解析失败或页面忙时不能保存，所有表单控件在页面忙时禁用。
 草稿仅在挂载的 state initializer 打开，属性改变不设 state；五秒刷新或新可用性答案不重置编辑内容，保存参数每次渲染用最新 policy 计算；打开期间 policy 读取失败仍保留表单和草稿，显示读取失败并禁止保存，后续读取恢复后才可保存。
 保存沿用 `policy-actions.ts` 的 `updatePolicy` 确认：标题及确认按钮为 Save policy，另一按钮 Keep editing，variant 为 default；说明按表单顺序以逗号加空格列出变化字段，再说明之后启动的 Planner、之后准入的 Worker Attempt 使用新选择，已运行 Attempt 保留提供方。
@@ -235,8 +237,8 @@ Keep editing 不写入且保留草稿；确认后才调用桌面 `axiom.policy.u
 
 可用性只描述读取那一刻的已保存策略：随后安装提供方、选账户或 cooldown 结束，须再次打开表单才显示；它不预测草稿、不保证通过其它准入守卫。
 更新没有 revision 检查，两个窗口同时保存会覆盖对方整份 routing；本机 CLI 不能写 policy（`axiom.policy.update` 为 `desktop_only`，非桌面调用返回 `caller_not_desktop`），未改键来自页面最后一次读取，可能落后一个刷新周期，disallowed 集合变化时也始终整份替换。
-第一次保存会写入页面读到的每一个 routing 键，包括 schema 默认值，后续默认值改变不再影响该 Mission；角色 model 仍作用于最终选中的提供方（含回退），是否应绑定提供方仍待 Henry 决定，本任务保留既有行为。
-`preferredProviders`、`providerConcurrency`、`models`、`highRiskTier`、`crossProvider` 均不展示或编辑；没有模型或推理强度控件、草稿可用性预览、撤销或历史，也没有主进程、契约或 CLI 改动；五种其它语言回退英文。
+第一次保存会写入页面读到的每一个 routing 键，包括 schema 默认值，后续默认值改变不再影响该 Mission；依 Henry 2026-11-28 的决定（D82），角色指定 provider 时，角色 model 不再传给回退的另一家，改取该家的 routing.models 或 harness 默认；effort 仍按角色取，未指定 provider 的角色模型仍用于最终选中的提供方。
+`preferredProviders`、`providerConcurrency`、`models`、`highRiskTier`、`crossProvider` 均不展示或编辑；角色已有模型与推理强度控件，主进程仅修改 AgentFactory 的模型解析表达式；没有草稿可用性预览、撤销或历史，也没有契约或 CLI 改动；五种其它语言回退英文。
 
 ## 4. 状态机与 readiness
 

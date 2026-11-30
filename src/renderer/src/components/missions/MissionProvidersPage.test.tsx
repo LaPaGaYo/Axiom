@@ -127,7 +127,7 @@ function availabilityCalls() {
     .mock.calls.filter(([params]) => params.providers === true)
 }
 function changeWorker(value: string) {
-  fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value } })
+  fireEvent.change(screen.getAllByRole('combobox')[3], { target: { value } })
 }
 async function refresh() {
   const run = vi.mocked(installWindowVisibilityInterval).mock.calls.at(-1)?.[0].run
@@ -212,10 +212,9 @@ it('reads provider availability once when the provider form opens', async () => 
   await refresh()
   expect(availabilityCalls()).toHaveLength(1)
   expect(screen.getByRole('table', { name: 'Provider availability' })).toBeTruthy()
-  expect(screen.getAllByRole<HTMLSelectElement>('combobox').map((select) => select.value)).toEqual([
-    'automatic',
-    'claude'
-  ])
+  expect(
+    [0, 3].map((index) => screen.getAllByRole<HTMLSelectElement>('combobox')[index].value)
+  ).toEqual(['automatic', 'claude'])
   vi.mocked(axiomClient.showPolicy).mockRejectedValueOnce(new Error('read failed'))
   await refresh()
   expect(form()).toBeTruthy()
@@ -294,7 +293,7 @@ it('asks before it saves providers and writes nothing when the person keeps edit
   expect(axiomClient.updatePolicy).not.toHaveBeenCalled()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(toast.error).not.toHaveBeenCalled()
-  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[1].value).toBe('claude')
+  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[3].value).toBe('claude')
   expect(
     screen
       .getByRole('checkbox', { name: 'Only certified combinations' })
@@ -352,7 +351,7 @@ it('keeps the provider draft when the Control Plane refuses', async () => {
   expect(screen.getByRole('alert').textContent).toBe('refused: Policy refused')
   expect(toast.error).toHaveBeenCalledWith('refused: Policy refused')
   expect(form()).toBeTruthy()
-  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[1].value).toBe('claude')
+  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[3].value).toBe('claude')
 })
 
 it('drops an availability answer that arrives after the form was closed', async () => {
@@ -389,7 +388,7 @@ it('drops an availability answer that arrives after the form was closed', async 
   await press(entry)
   expect(form()).toBe(openForm)
   expect(document.activeElement).toBe(entry)
-  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[1].value).toBe('claude')
+  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[3].value).toBe('claude')
   expect(screen.getByText('Reading which providers can be used…')).toBeTruthy()
   await press(entry)
   await act(async () => {
@@ -401,7 +400,7 @@ it('drops an availability answer that arrives after the form was closed', async 
   })
   expect(screen.getByRole('table', { name: 'Provider availability' })).toBeTruthy()
   expect(availabilityCalls()).toHaveLength(4)
-  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[1].value).toBe('claude')
+  expect(screen.getAllByRole<HTMLSelectElement>('combobox')[3].value).toBe('claude')
 })
 
 it('closes the provider form when another Mission is selected', async () => {

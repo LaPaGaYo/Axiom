@@ -87,7 +87,7 @@ function value(key: string) {
     .querySelector(`[data-providers-value="${key}"]`)?.textContent
 }
 function selects() {
-  return screen.getAllByRole<HTMLSelectElement>('combobox')
+  return screen.getAllByRole<HTMLSelectElement>('combobox').filter((_, index) => index % 3 === 0)
 }
 function change(index: number, value: string) {
   fireEvent.change(selects()[index], { target: { value } })
@@ -325,14 +325,14 @@ it('names the changed provider fields when it hands over a save', async () => {
           ...stored.routing,
           roles: {
             planner: { provider: 'claude' },
-            worker: { model: 'stored-model', effort: 'high' }
+            worker: { effort: 'high' }
           },
           disallowedProviders: ['opencode'],
           requireCertified: false
         }
       }
     }),
-    `This changes: Planner, Workers, Allowed providers, Only certified combinations. ${applies}`
+    `This changes: Planner, Workers, Worker model, Allowed providers, Only certified combinations. ${applies}`
   )
 })
 

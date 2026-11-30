@@ -38,16 +38,33 @@ const opened = openProvidersDraft(stored.routing)
 it('opens a provider draft from the stored routing', () => {
   expect(opened).toEqual({
     planner: 'codex',
+    plannerModel: null,
+    plannerEffort: null,
     worker: 'claude',
+    workerModel: null,
+    workerEffort: 'high',
     disallowed: ['opencode', 'antigravity'],
     certified: true
   })
   expect(
     openProvidersDraft(RoutingPolicySchema.parse({ roles: { worker: { model: 'stored-model' } } }))
-  ).toEqual({ planner: null, worker: null, disallowed: [], certified: false })
+  ).toEqual({
+    planner: null,
+    plannerModel: null,
+    plannerEffort: null,
+    worker: null,
+    workerModel: 'stored-model',
+    workerEffort: null,
+    disallowed: [],
+    certified: false
+  })
   expect(openProvidersDraft(DEFAULT_ROUTING_POLICY)).toEqual({
     planner: null,
+    plannerModel: null,
+    plannerEffort: null,
     worker: null,
+    workerModel: null,
+    workerEffort: null,
     disallowed: [],
     certified: false
   })

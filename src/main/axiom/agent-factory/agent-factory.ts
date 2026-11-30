@@ -147,7 +147,13 @@ export class AgentFactory {
         version: 1,
         missionId: p.missionId,
         provider: selection.chosen,
-        model: roleRouting?.model ?? policy.routing.models[selection.chosen] ?? 'policy-default',
+        // A model id means something only to its own provider.
+        model:
+          (!roleRouting?.provider || roleRouting.provider === selection.chosen
+            ? roleRouting?.model
+            : undefined) ??
+          policy.routing.models[selection.chosen] ??
+          'policy-default',
         endpointProfile: 'subscription',
         reasoning: {
           effort: roleRouting?.effort ?? (p.role === 'planner' || highRisk ? 'high' : 'medium')
