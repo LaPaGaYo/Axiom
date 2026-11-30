@@ -687,9 +687,9 @@ RPC 把 plane 的 artifacts 传给交付，delivery 不自行找 Control Plane�
 
 reviewText 是纯函数：标题取 objective 第一个可用行，压缩空白、去控制字符、截至 100 字符，无可用行则 Axiom Mission 加 Mission id。正文固定顺序：目标与约束；验收 criterion 及覆盖它的 Task ids；每个 Task 的标题、stage、候选提交、验证状态与每条命令及结果、人工处置理由、集成树回归状态与 merge commit、summary、limitations、risks、follow-ups、open questions、可选取消理由；计划风险与报告风险；How to revert 的 merge commits；最后用 artifact id 和 sha256 指向本地完整证据。报告内人或模型写的所有正文文本均进代码围栏，反引号长度大于其中最长连续反引号且至少三；避免把 Worker 的 fixes #12、提及、链接或图片当作平台 Markdown。标题是按上述规则取得的普通标题；平台对代码块内关闭 issue 词的处理未实测。
 
-每段自由文本最多 2,000 字符（含固定截断提示），超出写 `[Full text is in the local completion report.]`。正文严格小于 60,000 字符，从末尾省掉完整 Task 段并写 `Further Task sections are in the local completion report.`；若非 Task 列表本身已接近总限，四个固定部分各限 12,000 字符，只省完整条目并提示本地报告，保留骨架与结尾证据。预算同时取未脱敏与脱敏后的较长者，避免短值替换变长后超过正文总限。相同报告与证据引用得到相同字节；不读模板，不开 draft。60,000 为保守预算，所依据的 GitHub 65,536 上限未向真实平台验证。
+每段自由文本在脱敏后最多 2,000 个 UTF-16 code units（含固定截断提示），超出写 `[Full text is in the local completion report.]`；标题在脱敏后最多 100 个，同样按 code units 计数，两处截断遇到 surrogate pair 都退一个单位，绝不切出半个字符。正文严格小于 60,000 字符，从末尾省掉完整 Task 段并写 `Further Task sections are in the local completion report.`；若非 Task 列表本身已接近总限，四个固定部分各限 12,000 字符，只省完整条目并提示本地报告，保留骨架与结尾证据。预算只计最终发送的已脱敏、已截断、已围栏文本，不再比较脱敏前后两个长度。相同报告与证据引用得到相同字节；不读模板，不开 draft。60,000 为保守预算，所依据的 GitHub 65,536 上限未向真实平台验证。
 
-标题与正文依次经 redactContext、内核 redactString；命中仍发送脱敏文本，不让不可编辑的完成报告卡住交付。任一变化写 redacted=true；bodySha256 是实际发送正文的 sha256。没有第三份规则表。内核也改写带标签的值与 KEY=value 行，无论是否秘密，因此 review 中的句子或命令可能不同，本地报告仍是证据。
+每个人或模型写的文本单独依次经 redactContext、内核 redactString，然后截断，再按剩余内容计算围栏；标题行也先单独脱敏再截断。Axiom 的骨架和标识不脱敏，组装后的正文绝不再次脱敏：匹配跨行空白的规则可能把围栏行当作值吃掉，使下一段变成围栏外的 Markdown。reviewText 返回 title、body、redacted，step 原样发送前两项并记录后者；任一文本变化写 redacted=true，bodySha256 是实际发送正文的 sha256。命中仍发送脱敏文本，不让不可编辑的完成报告卡住交付，没有第三份规则表。限制是只有跨两个文本才成立的模式不再匹配，例如私钥的 begin 与 end 标记分别位于不同文本；每段仍各自围栏。内核也改写带标签的值与 KEY=value 行，无论是否秘密，因此 review 中的句子或命令可能不同，本地报告仍是证据。
 
 直接调用所选适配器的 `createReview(repoPath, {provider, base: counterpart.branch, head: 'axiom/integration/<missionId>', title, body, draft:false, useTemplate:false}, 'local')`。没有 options、worktreePath、按 repository 绑定的 gh 账号、labels、reviewers 或 assignees；使用用户环境中的登录。绕过要求当前 checkout 分支的 createHostedReview，不调用它，也不做内核 branch cache invalidation，source-control 面板可能直到 cache 到期仍显示 no review。不打开浏览器、不构造任何链接；M4-11b 才有平台新 review 页按钮与复制标题、正文的按钮。
 

@@ -10,6 +10,7 @@ import type { CreateHostedReviewErrorCode } from '../../../shared/hosted-review'
 import { sha256 } from '../artifacts/artifact-store'
 import { reviewText } from './review-text'
 import { reviewStepFixture } from './review-step.test-support'
+import { assertFencedReview } from './review-fence.test-support'
 import {
   arrangeProvider,
   arrangeProviders,
@@ -114,7 +115,8 @@ it('the review runs from the integration branch to the counterpart branch withou
       provider: 'github',
       base: 'trunk',
       head: `axiom/integration/${f.args.input.missionId}`,
-      ...text,
+      title: text.title,
+      body: text.body,
       draft: false,
       useTemplate: false
     },
@@ -271,4 +273,17 @@ it('a create that throws leaves the word unknown and does not reach the delivery
   }
   await expect(f.run()).resolves.toBeUndefined()
   expect(f.rows()).toHaveLength(1)
+})
+
+it('a text that ends with a label keeps its closing fence in what is sent', async () => {
+  await assertFencedReview(await fixture(), ['Summary', ['to', 'ken:'].join('')].join('\n'))
+})
+
+it('a last line that sets a variable to nothing keeps its closing fence in what is sent', async () => {
+  await assertFencedReview(await fixture(), ['Summary', ['EXAMPLE', '='].join('')].join('\n'))
+})
+
+it('private key markers in two texts do not join their code blocks in what is sent', async () => {
+  const marker = (edge: string) => ['-----', edge, ' PRIVATE', ' KEY', '-----'].join('')
+  await assertFencedReview(await fixture(), marker('BEGIN'), `${marker('END')}\n${'`'.repeat(4)}\n`)
 })

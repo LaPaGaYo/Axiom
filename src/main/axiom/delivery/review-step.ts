@@ -7,7 +7,7 @@ import { integrationHeadRef } from '../integration/integration-scratch'
 import type { TargetRemote } from '../integration/target-remote'
 import { reviewGate } from './review-gate'
 import { readReviewReport, type ReviewArtifacts } from './review-report'
-import { reviewText, redactReviewText } from './review-text'
+import { reviewText } from './review-text'
 import {
   REVIEW_OPENED_EVENT,
   REVIEW_UNAVAILABLE_EVENT,
@@ -97,9 +97,7 @@ export async function openDeliveryReview(step: Step): Promise<void> {
       } else if (!gate.provider.createReview) {
         result = unavailable('unsupported_host', provider)
       } else {
-        const original = reviewText(loaded.report, loaded.artifactId, loaded.hash)
-        const title = redactReviewText(original.title)
-        const body = redactReviewText(original.body)
+        const { title, body, redacted } = reviewText(loaded.report, loaded.artifactId, loaded.hash)
         const answer = await gate.provider.createReview(
           repoPath,
           {
@@ -133,7 +131,7 @@ export async function openDeliveryReview(step: Step): Promise<void> {
               base: target.branch,
               reused: !answer.ok,
               bodySha256: sha256(body),
-              redacted: title !== original.title || body !== original.body
+              redacted
             }
           }
         } else {

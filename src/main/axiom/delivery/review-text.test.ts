@@ -82,3 +82,17 @@ it('the body points at the local report by artifact id and sha256', () => {
   )
   expect(render().body.trimEnd().endsWith(`(sha256 ${hash}).`)).toBe(true)
 })
+
+it('a cut never leaves half a character behind', () => {
+  const report = reviewReport()
+  const emoji = String.fromCodePoint(0x1f600)
+  const notice = '[Full text is in the local completion report.]'
+  const prefix = 'x'.repeat(2000 - notice.length - 2)
+  report.goal.objective = `${'x'.repeat(99)}${emoji} title`
+  report.goal.constraints = [`${prefix}${emoji}${'y'.repeat(100)}`]
+  const { title, body } = render(report)
+  expect(title.isWellFormed()).toBe(true)
+  expect(title).toBe('x'.repeat(99))
+  expect(body.isWellFormed()).toBe(true)
+  expect(body).toContain(`${prefix}\n${notice}`)
+})
