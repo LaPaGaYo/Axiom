@@ -1055,6 +1055,8 @@ cloud/ 与原生 mobile 发布 CI 的移除（D33 经 D33a 修正）由 Codex �
 
 **修订（2026-11-28，角色的模型只跟着角色自己的 provider；Henry 在待定事项 `claude/decisions-pending-2026-11-19-v1.md` 第 26 件选了"A：用换上来那家自己的模型"）**：2026-10-27 修订行的解析顺序补一条——角色既指定了 provider 又指定了模型、而实际选中的不是这一家时（回退），不用角色的模型，改用选中那一家自己的（`routing.models` 里那一家的，没有就是 harness 默认）；力度仍按角色取。角色只指定了模型、没有指定 provider 时照旧用于选中的那一家。Planner 与 Worker 是同一条规则。随 M3-09-4c-2d 实现。
 
+**修订（2026-11-30，Henry："可以，第 45 件按改简单后的 B、第 46 件按 A"；待定事项 `claude/decisions-pending-2026-11-30-v1.md` 第 45 件）**：2026-10-26 路线复审 B 那一行里“`gh` 没装或没登录 → 推分支后在用户浏览器打开 compare 页并预填标题与说明”改为：交付本身不打开浏览器、不拼链接。PR 开不成时分支照样在远端，待处理项用文字写明原因（缺登录时带上内核那一行登录提示），再交付一次即重试；“在浏览器里打开评审页”的按钮（用内核渲染进程里现成的链接函数）与“复制标题、说明”的按钮随 M4-11b 做在页面上。随 REMOTE-2b 实现。验证者的细则（Henry 可推翻）：同一行里“复用 Orca 的 hosted-review 子系统（`hostedReview.create`）”落为直接调用各平台适配的 `createReview`——`hostedReview.create` 要求头分支是当前检出的分支，而集成分支从不检出。
+
 ## D83 · Agent 账号目录改用 Axiom 的做法（方法 A）：登录沿用 Orca 的账号系统，账号目录由 Axiom 单向配置、按允许名单启用，按 harness 适配器逐个迁移 — ACCEPTED（Henry 2026-10-25："同意你的意见"；验证者 2026-10-25 提议）
 
 **背景**：M3-08 合入后查实（只读代码梳理）：无界面 Worker 用的是用户当前选中的 Codex 账号目录（系统默认时就是 `~/.codex`），连同其中全部 skills / 插件 / MCP / 钩子；Orca 的账号目录做法是"同一套配置换个账号用"——软链 `~/.codex` 的资源目录、`config.toml` 双向同步并写回 `~/.codex`，做不到逐项过滤；复制 `auth.json` 会因刷新令牌轮换让原登录失效（Codex 官方：同一份 `auth.json` 不能被并发任务刷新）。Henry 不要两套登录，也担心账号信息外传——核实：登录是本机运行的官方 CLI，凭据存在本机；通往 Orca 团队的通道在 M0 已全部关闭并有测试（D25、D37 / D38、D40，`src/shared/product-egress-policy.ts`）。
@@ -1153,6 +1155,8 @@ cloud/ 与原生 mobile 发布 CI 的移除（D33 经 D33a 修正）由 Codex �
 
 **修订（2026-11-09，D88）**：上一条修订行 ④ 留下的"被打断的 Attempt 的后继从哪里开始"已定——保全工作树、后继从快照接着做，探测通过后可恢复原 harness 会话；M3-06-2 因此拆成 M3-06-2a / M3-06-2b（探测通过加 M3-06-2c）。见 D88。
 
+**修订（2026-11-30，Henry："可以，第 45 件按改简单后的 B、第 46 件按 A"；待定事项 `claude/decisions-pending-2026-11-30-v1.md` 第 46 件）**：第 4 条“M4 集成与交付的副作用从第一天走 outbox，`SourceControlHost` 与 `EvidenceExporter` 按端口从零写”里交付的那一半，0.1 改为：推送（REMOTE-2a）与开 PR（REMOTE-2b）都在 `axiom.mission.deliver` 这一次调用里完成，不经 outbox，也不抽 `SourceControlHost` 端口；两步都能安全地重做——推送没有被确认时用同一张批准单再交付一次，开 PR 时那条分支已有的复用——进程中断后由人再交付一次接上。交付的 outbox 条目、`SourceControlHost` 端口与重启后的自动恢复放到 0.1 之后一起做。集成（M4-1、M4-2）的副作用仍走 outbox，不变。
+
 ## D88 · 被打断的 Attempt 不从头重来：预防、保全、接着做、原会话续上，建在不改的 Orca 底座上；规则监工按阈值的出处定默认档、观察期自动对账、先保全再停 — ACCEPTED（Henry 2026-11-09："同意"、"3的三处修改也批准"；验证者同日提议，`claude/interrupted-continuation-discussion-v1.md`）
 
 **背景**：M3-06 brief 留下两处待定——② 被打断的 Attempt 的后继从哪里开始（D87 修订行 ④），③ 规则监工怎么上线。Henry 对 ② 问"选择A代价是不是之前的工作作废，同时之前使用的token也浪费了？有没有办法比如worker share memory，或者你是否有更好的解决方法？"，对 ③ 问有没有更优的做法，随后让复查先前评估过的项目，并问"基于我们现在的orca底座不修改，还是在orca底座的基础上使用T3 code做提升？"。查到的事实：今天的行为就是"同一基线重来"，还更差一点——无界面 Worker 没交结果就退出 → `interrupted` 或 failed → `NEEDS_FIX` → 立刻 `READY(retry)`，计入 `maxAttempts`、没有等待，被打断的修复 Attempt 丢掉候选基线；但被打断时什么都没销毁——Attempt 的工作树 Axiom 不删，harness 的会话记录在 Axiom 管的账号目录里，`providerSessionId` 已在审计里；宿主已有"把工作树拍成不可变提交"（`snapshotCandidate`）与"从非集成基线起步"（修复 Attempt）两套机制；两家 harness 的无界面模式都有官方的会话恢复；Orca 内核已有按账号的限额服务（`src/main/rate-limits/`）与用量上限判定器（`ClaudeUsageLimits` / `CodexUsageLimits`）。T3 Code、Orca 原生聊天、Super-agent、AICU-Graph、Ekko Studio 五个互不相干的系统做法一致：同一会话、同一工作目录、记成一次新的运行，恢复失败退到新会话 + 重建的上下文；没有一家因为"安静了一会儿"自动杀掉在干活的 agent，也没有一家强制 token 预算。验证者对 ② 的答复是"Orca 底座不改，T3 Code 只借规则；M3-06-2 拆成 2a / 2b，探测通过再加 2c"——Henry："同意"；对 ③ 提出三处修改（下文第 9 条）——Henry："3的三处修改也批准"。
@@ -1206,6 +1210,8 @@ cloud/ 与原生 mobile 发布 CI 的移除（D33 经 D33a 修正）由 Codex �
 **修订（2026-11-16，Henry："1，安装webkit"；待定事项 `claude/decisions-pending-2026-11-16-v1.md` 第 1 项）**：第 5 条同样适用于 Playwright 对应版本的 WebKit（约 90 MB）。verify-main 里已知失败的 12 个测试文件有 7 个只差它；装上后复跑确认，已知失败的名单随之改短。
 
 **修订（2026-11-28，Henry："31和32都同意，然后你可以开始"，并在随后的确认里选了"同意，写修订行"与"A：我在 GitHub 上合并"；待定事项 `claude/decisions-pending-2026-11-19-v1.md` 第 16 件第 1、2 条，设计 `claude/remote-delivery-design-v1.md`）**：第 2 条的 0.1.0 切线加上远端。没有远端的仓库照旧在本地快进（D92 h）；目标分支在远端有对应分支的仓库，Mission 从远端的最新提交起步、收尾时对齐一次、批准后推集成分支并开 PR、PR 合并后才 `COMPLETED`——这是 D82 ⑥ 与 D92 d、e 原有的设计，这里只是提前。第 3 条里的"PR 交付与状态读回"因此移进 0.1；M4-6b 取最小版（把远端目标分支的新提交合进集成分支并再回归一次，失败则停下），对齐失败后的修复 Task 与回边 `FINALIZING → EXECUTING` 仍在 0.1 之后。远端的合并由人在托管平台上做，Axiom 只读回；应用内的合并按钮 0.1 不做。任务数预算：0.1 这一组含远端估计 34–36 个（当日已合入 25 个），见 `docs/plans/M4.md` §3。验证者的细则（Henry 可推翻）：0.1 不做"不开 PR、直接快进推送目标分支"的交付；托管平台只保证 GitHub，其余照常走但标为未验证；推上去的提交署名不动；真账号冒烟在发 REMOTE-2 之前另请 Henry 同意。
+
+**修订（2026-11-30，Henry："同意，44我们就按照建议的，可以复用orca的"；待定事项 `claude/decisions-pending-2026-11-30-v1.md` 第 44 件）**：2026-11-28 修订行里“托管平台只保证 GitHub，其余照常走但标为未验证”落成规则：开 PR 或 MR 复用内核的五个适配（GitHub、GitLab、Bitbucket、Azure DevOps、Gitea），一台主机只在它的地址或用户自己配置的登录认得它时才用——github.com、gitlab.com、bitbucket.org 与 Azure DevOps 云端按地址；自建 GitLab 在 `glab` 登录了那台主机时，GitHub Enterprise Server 在 `gh` 登录了它时；Gitea 只在 `origin` 的主机就是 `ORCA_GITEA_API_BASE_URL` 所配的那台时（比内核多一个条件：内核的 Gitea 适配会认领所有别家不认识的主机，并把令牌发过去）；其余的由人在托管平台上手动开。0.1 只把 github.com 上的 GitHub 记为已验证，其余走同一条路，在审计与待处理项里记为未验证；Azure DevOps 与 Gitea 的登录仍是环境变量。随 REMOTE-2b 实现。验证者的细则（Henry 可推翻）：对应分支不在名为 `origin` 的远端上时不自动开（内核只从 `origin` 认仓库）；自建的 Azure DevOps Server 与没有人登录的主机手动开；发出任何请求之前先查登录，没有登录就什么都不发；任何测试都不接真实平台，上一条修订行说的真账号冒烟改在第一次上手之前做，仍然另请 Henry 同意。
 
 ## D90 · 软件版本用语义化版本，从 0.1.0 起；V1、V1.5、V2、V3 只是路线阶段的名字 — ACCEPTED（Henry 2026-11-15 提出："v1，v1.5，v2，v3应该是我们计划的版本，而不是软件项目的版本号"；同日批准做法："之前的六件事也批准"；`claude/v1-remaining-and-realignment-2026-11-15-v1.md` §4）
 
