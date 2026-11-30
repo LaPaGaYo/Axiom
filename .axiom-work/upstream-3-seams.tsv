@@ -5,6 +5,8 @@
 #   'axiom.cmd' 17 -> 15: upstream deleted the unused src/main/ssh/ssh-remote-cli-launcher.ts and its test (5651141700).
 #   2026-11-02 verifier, after M3-04b (merge 4932923d7a): AttemptBlockedParams 5 -> 2 in rpc-params-catalog.generated.ts — the schema is no longer an alias of
 #   AttemptMessageParams (it gains the optional `blocked` payload), so the generator stops emitting it for inform / request / handoff; those rows now name AttemptHandoffParams.
+#   2026-11-28 verifier, after REMOTE-1a (merge ef4c56b9f3): MissionPlanParams 4 -> 3 in rpc-params-catalog.generated.ts — axiom.mission.start has its own params schema,
+#   MissionStartParams (it gains the optional `acknowledgeLocalAhead`), so the generator names that schema for the method; plan and show still name MissionPlanParams.
 import	already-starred-telemetry	trackStarNagAlreadyStarred	2
 import	artifact-cloud-auth-context	ArtifactAuthContext	2
 import	artifact-cloud-auth-context	explicitTokenAuthContext	2
@@ -54,7 +56,7 @@ import	mission-managed-run-guard	assertWorkerMessageAllowed	2
 import	mission-params	MissionCancelParams	4
 import	mission-params	MissionCreateParams	2
 import	mission-params	MissionListParams	2
-import	mission-params	MissionPlanParams	4
+import	mission-params	MissionPlanParams	3
 import	missions	MissionsSlice	2
 import	missions	createMissionsSlice	4
 import	mutations	isAxiomMutation	2
