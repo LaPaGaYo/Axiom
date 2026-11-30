@@ -1,0 +1,72 @@
+# REMOTE-1b attempt 1 — verification record (verifier)
+
+Candidate `91c27138c6` on `axiom/attempt/REMOTE-1b/1` = the Worker's commit `ce4d932720bad67f50bd73f3dab40112a9e960c9` (Codex, 22:19:20–22:40 MST 2026-11-29, about 21 minutes, one pass; 23 files, +1435 / −20) + verifier fix 1 (`91c27138c6`, one test file, +9 / −1). Base `b8e903ddf5ba187105e3dfd4f504a6e6b5aaee47` (the planner commit of this Task, pushed; CI run 204 green). Brief `.axiom-work/briefs/REMOTE-1b.md`, sidecar `.axiom-work/briefs/REMOTE-1b.verify` (51 guards, 100 new assertions). Verdict: **VERIFIED, with one verifier change (test only)**.
+
+## Launcher (`verify.sh REMOTE-1b 1`, twice)
+
+On the Worker's commit, 22:40:28–22:48:30 MST, `verify-REMOTE-1b-1-20261129-224028.log`: `OVERALL=PASS` — vendor-egress ratchet, unit tests under Bun (the sidecar targets, 127 s), CI's Axiom step under Node (91 s), typecheck node / cli / web, changed-code quality, full lint (92 s), each rc 0; 151 sidecar assertions, none non-zero, the union script among them.
+
+On the candidate, 23:27:10–23:35:13 MST, `verify-REMOTE-1b-1-20261129-232710.log`: `OVERALL=PASS` with the same stages, each rc 0 (unit tests under Bun 128 s, CI's Axiom step under Node 92 s, full lint 93 s); 153 assertions, none non-zero; no test process lost to a signal. This run used the sidecar's assertions with four scope guards widened to admit the one spec file fix 1 changes, and two caps for it (153 assertions; the list is `.axiom-work/tmp/remote1b/fix/REMOTE-1b.fix1.verify`, sha256 `57ddaf35533d…`). The tracked sidecar is unchanged: on main its guards that compare with main hold trivially, and the union script skips them.
+
+## Review against the brief
+
+Product code read in full by the verifier; the tests first-passed by an Opus subagent (3.5 minutes) and spot-checked; the new spec read in full.
+
+- **Contract** (`integration-batch.ts`): `MissionRemoteTargetSchema` — a plain object with `remote`, `branch`, `head`, `ahead`, `behind` — and the optional `remoteTarget` on `MissionIntegrationSchema`. As briefed; the generated RPC catalog does not change.
+- **Read model** (`integration-reads.ts`, 54 non-blank lines of 60): the latest `integration.base_created` / `integration.base_reused` event of this Mission through `getLatestReadModelAudit` (mission id, object kind and object id), `after.target` parsed with the schema. A promoted batch does not hide it; a later base event without a valid target clears it; a target that does not parse is left out and nothing throws; still one `listAuditEvents` per call.
+- **Pending sentence** (`finalizationSummary`): with `targetRef` the sentence of a moved target names the compared ref, and the sentence of a missing target speaks of the upstream on the remote and of what to do there; without `targetRef` both are byte for byte what they were.
+- **Start with an acknowledgement** (`start-actions.ts`, 66 lines; controller 250 lines of 250): the first call sends `{ missionId }` under today's key. A `target_local_ahead` refusal whose data parses (remote, branch, positive ahead, non-negative behind) is kept inside the operation, so the page re-reads and reports nothing; then the page's own confirmation opens with the four strings. Only its confirm sends `{ missionId, acknowledgeLocalAhead: true }`, under a key of its own; declining sends nothing; nothing is remembered. A refusal that does not parse, and every other failure, takes the old path. Exactly one renderer product file spells the acknowledgement.
+- **Refusal text** (`mission-error-text.ts`): ` (<word>)` is appended when the refusal's data carries `failure` as 1–40 lowercase letters or underscores — for any code, as briefed.
+- **Integration block** (`MissionRemoteTarget.tsx`, 60 lines, inside the block's `<dl>`): remote branch, remote commit at start (seven characters, the full id as title), and how the local branch stood. **Finalization block**: a "Compared with" row when the record has `targetRef`; the stop line speaks of the upstream when the upstream is gone.
+- **Strings**: 13 keys in `en` and `zh` with the values of the brief's table. **Docs**: a new section in `control-plane.md` and three corrected sentences; one row of `orca-mapping.md`.
+- **Tests**: 28 titles in six new files, exactly the brief's. None is wrong. Four are weaker than their titles in small ways, none of which changes the verdict: title 6 can only prove that no second call is sent (the Mission's state there is the mock's; the spec proves the real state), title 8 checks its last two expectations per case with `lastCalledWith`, title 15 checks only that the three test ids are absent, title 25 proves one `listAuditEvents` call (the sidecar pins the store method). Title 22 models another Mission by object id on the fixture's one mission id.
+- **Spec** `mission-remote-start.spec.ts`: an unreachable remote gives the inline text ending `(repository)`, `PLANNED`, no base event; with the remote restored the dialog shows both sentences; declining leaves `PLANNED` and no base event; confirming gives `EXECUTING`, exactly one base event with the expected `after`, the integration branch at the remote's head, the local `main` untouched, and the three facts in the Integration block.
+- **The Worker's report** declares no product deviation, only its environment: direct stages instead of the `pnpm` wrappers, four socket tests refused by its sandbox, the spec not run.
+- **Event names**: the two base event names are string literals in this reader as they already are in `integration-head.ts:27` and in the writer (`mission.ts:156`). D93 1c wants them defined once; that is the state of main, not something this Task introduced.
+
+## Verifier fix 1 (`launchers/remote-1b-fix.command`, 23:27:05 MST 2026-11-29; commit `91c27138c6` on `ce4d932720`)
+
+- **What failed.** In the first host check `tests/e2e/mission-integration.spec.ts` (title M4-2b, unchanged by the Worker) failed at its line 192: it compares the whole `integration` object of `axiom.mission.show` with `{ branch, recordedHead }`. Its scene keeps the fixture repository as `origin`, so since REMOTE-1a its Mission starts against `origin/main`, and this Task adds `remoteTarget` to that object (received: seven more lines — `origin`, `main`, the fixture commit, 0 ahead, 0 behind).
+- **Whose mistake.** The brief's, which is the verifier's: it said that no existing spec changes and did not let the Worker touch the file; the fact-check before dispatch did not look for whole-object comparisons of the changed answer in `tests/e2e`. The Worker cannot run Electron specs. The product behaviour is what the brief asked for.
+- **The change.** The expectation names the remote target of that scene (`origin`, `main`, `FIXTURE_COMMIT`, 0, 0) and one comment line says why. No product file changes.
+- **How it went in.** The launcher applied the reviewed patch by sha256, checked the staged blob, its format and lint and the changed-lines gate, committed as the verifier, and repeated the launcher verification and the whole host check on the new candidate.
+- **Later.** REMOTE-2a takes the remote away from this scene (a delivery must never push into the frozen fixture); its brief is corrected before dispatch so that this expectation goes back to two keys.
+
+## Host check (`launchers/remote-1b-host-check.command`; read-only on the commit it checks)
+
+First, on the Worker's commit, 22:48:32–23:25:49 MST (`host-check-REMOTE-1b-20261129-224832.log`): Bun 635 files / 5,233 tests and Node 390 files / 2,958 tests; the six new files 28 tests, and 6 of 6 repeats pass (three under each runner, 11–12 s each); **red check**: with main's eight product files written back, the nineteen red titles each fail at an assertion — no load error, no type error, no timeout — and the nine control titles pass; `typecheck:e2e` 226 diagnostics (cap 226); the design-system report names none of this Task's files; **e2e red run**: with main's controller built in, the new spec fails at its line 71, the first expectation after the second click (no dialog); 46 Mission specs: 45 passed and `mission-integration` failed (fix 1); the new spec passed four times; seam check 0 dropped; the union script with this sidecar `ran 3386 skipped 995 failed 0`; refs and worktrees unchanged.
+
+Second, on the candidate, 23:35:14 MST 2026-11-29 – 00:12:54 MST 2026-11-30 (`host-check-REMOTE-1b-20261129-233514.log`): the same unit numbers — Bun 635 files / 5,233 tests, Node 390 files / 2,958 tests; the six new files 28 tests, and 6 of 6 repeats pass (10–12 s each); red check as before: the nineteen red titles each fail at an assertion (no load error, no type error, no timeout) and the nine control titles pass; `typecheck:e2e` 226 (cap 226); the e2e red run fails at the same line 71; **46 Mission specs: 46 passed**, `mission-integration` among them (1 test, 21 s) and `mission-remote-target`; the new spec passed four times in all (16–17 s each); 49 spec runs, none failed; seam check 137 touchpoints, 0 dropped; the union script with this sidecar `retired 28`, `ran 3386 skipped 995 failed 0`; refs unchanged, one worktree before and after; tree clean at the candidate.
+
+The machine was busy throughout: load average 4.9 at the start of the first check and 12.9 (25.7 over five minutes) at its end, with `fseventsd` at 98–100 % of a core. The second check started at a load average of 5.3 (10.3 over five minutes) and ended at 11.6 (17.3), `fseventsd` still at 100 %. Each check took a little under 38 minutes.
+
+## The look (`launchers/remote-1b-look.command`, the verifier's own smoke spec; 00:14:10–00:14:30 MST 2026-11-30, job 121, rc 0)
+
+One smoke test on the candidate (1 passed, 19 s; English; a private mirror as `origin` that is one commit ahead of the clone, plus one local-only commit, so the local branch is 1 ahead and 1 behind). Five pictures, with the text and the HTML of each region, in `.axiom-work/tmp/remote1b/look-20261130-001410/`; the verifier looked at all five.
+
+- **Planned.** The Mission in `PLANNED`; `Start Mission` among its actions.
+- **A start that cannot fetch** (the remote's URL pointed at a path that does not exist). One red line under the page title: `target_remote_unavailable: The remote target could not be fetched; check remote access and retry. (repository)`. The Mission stays `PLANNED`.
+- **The dialog** (remote restored, second click). Title `Start without local commits`. The text says that the local target branch has 1 commit(s) that origin/main does not have, that the Mission starts from the remote branch, that those commits are not part of it and that the local branch is not changed; then that origin/main also has 1 commit(s) the local branch does not have. Buttons `Do not start` (plain) and `Start without local commits` (dark, not red). No alert on the page while the dialog is open; the toast of the earlier refusal is still on screen in a corner.
+- **After `Do not start`.** The page as in the first picture: `PLANNED`, no error line.
+- **After the confirm.** `EXECUTING`. The Integration block lists `Integration branch`, `Recorded head` `82e5b26`, `Remote target` `origin/main`, `Remote commit at start` `82e5b26` and `Local branch at start`: `1 local commit(s) are not part of this Mission 1 commit(s) behind the remote branch; the Planner reads the local branch`. The recorded head is the remote commit: the Mission started from the remote. The last value is two sentences joined by one space, as the brief said, and it reads badly — see the next section.
+
+## For Henry to know
+
+- **One existing spec was changed by the verifier (fix 1), and the cause is the brief.** It said that no existing spec changes. The pipeline handbook gains a lesson: when a Task adds a key to an RPC answer, the fact-check greps the unit tests and `tests/e2e` for whole-object comparisons of that answer, and the brief names each expectation that follows.
+- **`Local branch at start` reads badly when the branch is both ahead and behind**: the two sentences run together (the look shows it; `zh` has the same shape). This is the brief's wording, not the Worker's. Left as built in this Task — changing one line means another verification and host check, about 50 minutes — and it goes into the brief of the next Task that edits the Mission page (M4-11b), which lands before the first hands-on. Henry can ask for it sooner.
+- **Verifier's details, which Henry can overrule (验证者的细则):** the confirm button has the plain look, not the red one, and repeats the dialog's title; the other button reads `Do not start`; nothing is remembered, so the question comes back at every start while the local branch is ahead; the failure word in brackets is shown for any refusal code whose data carries one; counts read `commit(s)`.
+- **The Mac.** `fseventsd` used a whole core through both host checks (load average up to 25.7 over five minutes); a restart of the Mac would shorten every run.
+
+## Not covered
+
+- The dialog's numbers belong to the refused call; confirming fetches again. A test of a remote that moves between the refusal and the confirm is not there.
+- Languages other than `en` and `zh` fall back to English for the 13 new strings (D94).
+- The look is in English only: the `zh` strings were read in the locale file and compared with the brief's table, not seen on the page.
+- Closing the dialog with Esc: the shared confirmation dialog resolves a close as a decline (`confirmation-dialog.tsx:134`, read); no test of this Task presses Esc.
+- The CLI's `mission start` cannot send the acknowledgement (known limit, in the plan row).
+- A finalization that cannot fetch still shows only `finalization_unavailable`; the failure word is not in that record.
+- `check:e2e-typecheck-ratchet`, which is in no gate, exits 1 in the Worker's sandbox because the baseline line of `tests/e2e/relay-region-correction.unit.test.ts` could be pruned. Not looked at on the host.
+
+## Verdict
+
+VERIFIED, with one verifier change. Attempt 1 implements the brief; the verifier changed no product line. The one failure of the first host check was an existing spec that the brief wrongly declared untouched; fix 1 corrects its expectation. On the corrected candidate `91c27138c6` the launcher verification passed, both unit runners passed, the red checks behaved as designed, all 46 Mission specs passed, and the look shows the page as briefed. The candidate may be merged; the push goes through the guarded full round.
