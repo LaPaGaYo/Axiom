@@ -3422,6 +3422,7 @@
     },
     "statuses": {
       "ANALYZING": "Analyzing",
+      "AWAITING_MERGE": "Awaiting merge",
       "BLOCKED": "Blocked",
       "CANCELED": "Canceled",
       "COMPLETED": "Completed",

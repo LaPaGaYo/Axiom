@@ -169,16 +169,9 @@ it('a return to FINALIZING requests finalization again and the old approval is r
   expect(f.move).toHaveBeenCalledTimes(1)
 })
 
-it('mission.deliver stops and moves no branch when the repository has a remote or demands verified signatures or the integration head is not the recorded one', async () => {
-  for (const reason of [
-    'remote_configured',
-    'signature_verification_required',
-    'integration_head_unexpected'
-  ]) {
+it('mission.deliver stops and moves no branch when signatures must be verified or the integration head is not the recorded one', async () => {
+  for (const reason of ['signature_verification_required', 'integration_head_unexpected']) {
     f.readGit.mockImplementation(async (_cwd, args) => {
-      if (args[0] === 'remote') {
-        return reason === 'remote_configured' ? 'origin\n' : ''
-      }
       if (args[0] === 'config') {
         return reason === 'signature_verification_required' ? 'true\n' : ''
       }
@@ -208,14 +201,13 @@ it('mission.deliver stops and moves no branch when the repository has a remote o
     expect(items[0].summary).toContain('main')
     expect(items[0].summary).toContain(
       {
-        remote_configured: 'pull request',
         signature_verification_required: 'unsigned',
         integration_head_unexpected: 'recorded commit'
       }[reason]
     )
   }
   expect(f.move).not.toHaveBeenCalled()
-  expect(deliveryEvents(f, 'mission.delivery_stopped')).toHaveLength(3)
+  expect(deliveryEvents(f, 'mission.delivery_stopped')).toHaveLength(2)
 })
 
 it('mission.deliver refuses with delivery_unavailable and leaves the Mission and the approval as they were when git cannot be read or the write does not take', async () => {

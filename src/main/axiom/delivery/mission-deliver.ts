@@ -5,6 +5,8 @@ import { readIntegrationGit } from '../integration/integration-merge'
 import { readIntegrationHead, type IntegrationRuntime } from '../integration/integration-scratch'
 import { MissionControllerError } from '../mission-controller/controller-context'
 import type { MissionController } from '../mission-controller/mission-controller'
+import { resolveTargetRemote } from '../integration/target-remote'
+import { deliverRemote } from './remote-delivery'
 
 // ponytail: process-local exclusion only; persisted delivery recovery belongs to M4-4.
 const delivering = new Set<string>()
@@ -36,13 +38,38 @@ export async function deliverMission(
   try {
     const { mission, record } = missions.checkDelivery(input)
     let repoPath: string
-    let remotes: string
     let integrationHead: string
     let targetHead: string | undefined
     try {
       repoPath = await integrationRepository(runtime, mission)
-      remotes = await readIntegrationGit(repoPath, ['remote'], true)
       integrationHead = await readIntegrationHead(runtime, mission)
+    } catch {
+      throw unavailable(input, 'git_unreadable')
+    }
+    if (integrationHead !== record.integrationHead) {
+      return missions.settleDelivery({
+        ...input,
+        kind: 'stopped',
+        reason: 'integration_head_unexpected'
+      })
+    }
+    let target: Awaited<ReturnType<typeof resolveTargetRemote>>
+    try {
+      target = await resolveTargetRemote(repoPath, record.targetBranch)
+    } catch {
+      throw unavailable(input, 'git_unreadable')
+    }
+    if ((target?.ref ?? undefined) !== record.targetRef) {
+      return missions.settleDelivery({
+        ...input,
+        kind: 'inputs_changed',
+        reason: 'target_remote_changed'
+      })
+    }
+    if (target) {
+      return await deliverRemote(missions, input, repoPath, target, record, integrationHead)
+    }
+    try {
       try {
         targetHead = (
           await readIntegrationGit(
@@ -58,16 +85,6 @@ export async function deliverMission(
       }
     } catch {
       throw unavailable(input, 'git_unreadable')
-    }
-    if (remotes.trim()) {
-      return missions.settleDelivery({ ...input, kind: 'stopped', reason: 'remote_configured' })
-    }
-    if (integrationHead !== record.integrationHead) {
-      return missions.settleDelivery({
-        ...input,
-        kind: 'stopped',
-        reason: 'integration_head_unexpected'
-      })
     }
     if (targetHead === undefined || targetHead !== record.targetHead) {
       return missions.settleDelivery({

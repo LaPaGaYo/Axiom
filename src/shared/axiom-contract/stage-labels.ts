@@ -25,6 +25,7 @@ export const MISSION_STATUS_LABELS: Record<MissionStatus, LifecycleLabel> = {
   REPLANNING: { en: 'Replanning', zh: '重新规划中' },
   FINALIZING: { en: 'Finalizing', zh: '最终验证中' },
   READY_FOR_APPROVAL: { en: 'Awaiting delivery approval', zh: '待交付审批' },
+  AWAITING_MERGE: { en: 'Awaiting merge', zh: '待合并' },
   COMPLETED: { en: 'Completed', zh: '已完成' },
   PAUSED: { en: 'Paused', zh: '已暂停' },
   BLOCKED: { en: 'Blocked', zh: '阻塞' },

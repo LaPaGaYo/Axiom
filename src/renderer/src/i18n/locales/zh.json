@@ -20326,6 +20326,7 @@
       "REPLANNING": "重新规划中",
       "FINALIZING": "最终验证中",
       "READY_FOR_APPROVAL": "待交付审批",
+      "AWAITING_MERGE": "待合并",
       "COMPLETED": "已完成",
       "PAUSED": "已暂停",
       "BLOCKED": "阻塞",
