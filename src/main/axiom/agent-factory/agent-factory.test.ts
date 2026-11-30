@@ -311,6 +311,84 @@ describe('AgentFactory', () => {
 describe('Mission role routing evidence', () => {
   const planner = () => factory.build({ missionId, role: 'planner', goalRevisionId })
 
+  it('a Worker on a fallback provider gets the model of that provider and the effort of the role', async () => {
+    routing({
+      roles: { worker: { provider: 'claude', model: 'sonnet', effort: 'xhigh' } },
+      models: { codex: 'gpt-5.5' }
+    })
+    factory = new AgentFactory(
+      store,
+      engine,
+      async () => ['claude', 'codex'],
+      (provider) => provider !== 'claude'
+    )
+    expect((await build()).spec).toMatchObject({
+      provider: 'codex',
+      model: 'gpt-5.5',
+      reasoning: { effort: 'xhigh' }
+    })
+  })
+
+  it('a Planner on a fallback provider gets the model of that provider', async () => {
+    routing({
+      roles: { planner: { provider: 'claude', model: 'opus', effort: 'low' } },
+      models: { codex: 'gpt-5.5' }
+    })
+    factory = new AgentFactory(
+      store,
+      engine,
+      async () => ['claude', 'codex'],
+      (provider) => provider !== 'claude'
+    )
+    expect((await planner()).spec).toMatchObject({
+      provider: 'codex',
+      model: 'gpt-5.5',
+      reasoning: { effort: 'low' }
+    })
+  })
+
+  it('a fallback provider without a model of its own runs the harness default', async () => {
+    routing({ roles: { worker: { provider: 'claude', model: 'sonnet', effort: 'high' } } })
+    installed = ['codex']
+    expect((await build()).spec).toMatchObject({
+      provider: 'codex',
+      model: 'policy-default',
+      reasoning: { effort: 'high' }
+    })
+  })
+
+  it('the role model is used when the role provider is the one chosen', async () => {
+    routing({
+      roles: {
+        planner: { provider: 'claude', model: 'opus', effort: 'xhigh' },
+        worker: { provider: 'codex', model: 'gpt-5.5', effort: 'low' }
+      },
+      models: { claude: 'sonnet', codex: 'gpt-5.2-codex' }
+    })
+    expect((await planner()).spec).toMatchObject({ provider: 'claude', model: 'opus' })
+    expect((await build()).spec).toMatchObject({
+      provider: 'codex',
+      model: 'gpt-5.5',
+      reasoning: { effort: 'low' }
+    })
+  })
+
+  it('a role model without a role provider goes to whichever provider is chosen', async () => {
+    routing({
+      roles: { planner: { model: 'role-model' }, worker: { model: 'role-model', effort: 'low' } },
+      models: { claude: 'sonnet', codex: 'gpt-5.5' }
+    })
+    for (const provider of ['claude', 'codex']) {
+      installed = [provider]
+      expect((await planner()).spec).toMatchObject({ provider, model: 'role-model' })
+      expect((await build()).spec).toMatchObject({
+        provider,
+        model: 'role-model',
+        reasoning: { effort: 'low' }
+      })
+    }
+  })
+
   it('does not change a Planner contract by observing its own prior build', async () => {
     const first = await planner()
     expect(await planner()).toEqual(first)

@@ -21,6 +21,8 @@ import {
   type ProviderEligibility
 } from './providers-draft'
 import { providerLabel, providerSlotCopy } from './provider-copy'
+import { chooseRoleProvider, type RoleModelDraft } from './role-model-options'
+import { MissionProvidersRoleFields } from './MissionProvidersRoleFields'
 
 export function MissionProvidersForm({
   missionId,
@@ -49,7 +51,11 @@ export function MissionProvidersForm({
   const update = buildProvidersUpdate(missionId, policy, opened.draft, draft)
   const labels = {
     planner: translate('missions.providersPlanner', 'Planner'),
+    plannerModel: translate('missions.providersPlannerModel', 'Planner model'),
+    plannerEffort: translate('missions.providersPlannerEffort', 'Planner effort'),
     worker: translate('missions.providersWorkers', 'Workers'),
+    workerModel: translate('missions.providersWorkerModel', 'Worker model'),
+    workerEffort: translate('missions.providersWorkerEffort', 'Worker effort'),
     disallowed: translate('missions.providersAllowed', 'Allowed providers'),
     certified: translate('missions.providersCertifiedOnly', 'Only certified combinations')
   }
@@ -86,6 +92,19 @@ export function MissionProvidersForm({
       )}
       {(['planner', 'worker'] as const).map((role) => {
         const unavailable = roleProviderUnavailable(role, draft[role], providers)
+        const readRole = (value: typeof draft): RoleModelDraft => ({
+          provider: value[role],
+          model: value[`${role}Model`],
+          effort: value[`${role}Effort`]
+        })
+        const roleDraft = readRole(draft)
+        const changeRole = (next: RoleModelDraft) =>
+          setDraft({
+            ...draft,
+            [role]: next.provider,
+            [`${role}Model`]: next.model,
+            [`${role}Effort`]: next.effort
+          })
         return (
           <div key={role} className="space-y-2">
             <div className="space-y-1">
@@ -95,7 +114,13 @@ export function MissionProvidersForm({
               value={draft[role] ?? 'automatic'}
               disabled={busy}
               onValueChange={(value) =>
-                setDraft({ ...draft, [role]: value === 'automatic' ? null : value })
+                changeRole(
+                  chooseRoleProvider(
+                    readRole(opened.draft),
+                    roleDraft,
+                    value === 'automatic' ? null : value
+                  )
+                )
               }
             >
               <SelectTrigger
@@ -124,6 +149,14 @@ export function MissionProvidersForm({
                 )}
               </p>
             )}
+            <MissionProvidersRoleFields
+              id={`${id}-${role}`}
+              draft={roleDraft}
+              modelLabel={labels[`${role}Model`]}
+              effortLabel={labels[`${role}Effort`]}
+              busy={busy}
+              onChange={changeRole}
+            />
           </div>
         )
       })}
