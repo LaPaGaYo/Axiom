@@ -88,7 +88,7 @@ git 执行器与选项；内核管的工作树建与删；orchestration 的 run�
 
 ## 7. 已知的重复（如实记下，不为换而重做）
 
-1. **脱敏有三处**：我们的 `src/main/axiom/redaction/`，内核的 `redactor.ts` 与终端输出脱敏。做 PR 正文脱敏（M4-8b）时把模式表合成一份，不再加第四处。
+1. **脱敏有三处**：我们的 `src/main/axiom/redaction/`，内核的 `redactor.ts` 与终端输出脱敏。做 PR 正文脱敏（M4-8b）时把模式表合成一份，不再加第四处。REMOTE-2b：PR 标题的那一行与正文里模型或人写的每段文字，各自依次过 `redactContext` 与内核的 `redactString` 这两处现成的函数，没有加第四处；两张模式表没有合并（合并要改内核文件），留待以后。
 2. **Mission 页自己写展开收起**（5 处；M4-11a 照同目录的写法加了两处），内核有 `Collapsible`（`src/renderer/src/components/ui/collapsible.tsx`【核】，36 个文件在用）。行为一样；以后新写的用内核的；要加“复制”时用 `native-chat/NativeChatCopyButton.tsx:13`。
 3. **“新工作树里先跑什么”有两个入口**：仓库里的 `orca.yaml`（Worker 的工作树，经内核，已在用），和我们的 policy `setupCommands`（验证与合并的工作树）。这是有意分开的——验证不能听候选的；只是用户要在两处各配一次。见第 2 节 policy 编辑一行。
 4. **行内 diff**：`missions/VerificationDiff.tsx`（95 行）与内核的 `NativeChatDiffView`，没有细比。
@@ -139,13 +139,13 @@ Henry 2026-11-27 要的复查：0.1 还没做的任务里，Orca 内核和 T3 Co
 - 【直调】类型 `CreateHostedReviewInput`（`src/shared/hosted-review.ts:84`：`{provider, base, head?, title, body?, draft?, worktreePath?, useTemplate?}`）；结果码有 `auth_required`、`unsupported_provider`、`already_exists`、`validation`、`timeout`、`unknown_completion`、`push_failed`、`unknown`，带 `existingReview?`。
 - 【直调】`createGitHubPullRequest`（`src/main/github/client/create/create-github-pull-request.ts:28`）跑 `gh pr create --repo o/r --base … --title … --body-file <tmp> [--head h] [--draft]` ✓；同一分支已有 PR 时回 `already_exists` 加 `existingReview`（经 `findOpenPRByHeadBase`，`src/main/github/client/create/pull-request-template.ts:9`）✓，所以重试天然不会开第二个；head 等于 base 时拒绝。
 - 【直调】`diagnoseGhAuth`（`src/main/github/auth-diagnose.ts:93`）；PR 模板读取；脱敏：我们的 `redactContext`、`detectSecretPatterns`（`src/main/axiom/redaction/redaction.ts:3`、`:12`），内核的 `redactString`、`redactValue`（`src/main/observability/redactor.ts:99`、`:195`）和 `stripCredentialsFromMessage`（`src/shared/git-remote-error.ts:22`）。
-- **绕开**：`createHostedReview`（`src/main/source-control/hosted-review-creation.ts:248`）要求 head 是当前检出的分支。不经过它，直接调 provider 的 `createReview` 并给明确的 `head`。
+- **绕开**：`createHostedReview`（`src/main/source-control/hosted-review-creation.ts:248`）要求 head 是当前检出的分支。不经过它，直接调 provider 的 `createReview` 并给明确的 `head`。（REMOTE-2b 已按此做；登录检查用五家通用的 `isProviderAuthenticated`，没有用只管 GitHub 的 `diagnoseGhAuth`；不读 PR 模板。）
 - 【自写】一条 push：明确 refspec、不 force、不设上游。内核的 `gitPush`（`src/main/git/remote.ts:26`）只推 `HEAD` 或 `HEAD:<branch>`，而且总带 `--set-upstream` ✓；内核唯一一处明确 refspec 的 push 嵌在 `src/shared/git-fork-sync.ts:296` 里 ✓，不能单独调用。
 - 【自写】停止原因的分类：`normalizeGitErrorMessage`（`src/shared/git-remote-error.ts:154`）给的是给用户看的文字；它的匹配模式（`:163-213`）可参照，分类码我们自己定。
 - 【自写】新状态 `AWAITING_MERGE`：`MISSION_STATUSES`（`src/shared/axiom-contract/lifecycle.ts:3`）、`MissionStatusSchema`（`:94`）、终态集合（`:114`）、转移表（`:123`）。`missions.status` 是 `TEXT NOT NULL`、没有 CHECK，不用重建表；旧版本读到新值会解析失败，这是混版本问题，brief 里要交代。
-- 【薄层】给人看的 compare 链接：主进程只有 `buildHostedRemoteCommitUrl`（`src/main/git/hosted-remote-url.ts:130`）；renderer 的 `buildSourceControlManualReviewUrl`（`src/renderer/src/components/right-sidebar/source-control/review/manual-review-url.ts:112`，纯函数，闭包 2 个文件）可以抽到 shared，或者只在 renderer 调。
+- 【薄层】给人看的 compare 链接：主进程只有 `buildHostedRemoteCommitUrl`（`src/main/git/hosted-remote-url.ts:130`）；renderer 的 `buildSourceControlManualReviewUrl`（`src/renderer/src/components/right-sidebar/source-control/review/manual-review-url.ts:112`，纯函数，闭包 2 个文件）可以抽到 shared，或者只在 renderer 调。（Henry 2026-11-30：主进程不拼链接，按钮随 M4-11b，只在 renderer 调。）
 - 【移植】T3 `packages/source-control-core/src/server/mergeMessage.ts`（68 行、零 import ✓，`removeAgentCredits`，测试 6 条）。
-- 【移植，先比对】T3 的脱敏正则 `packages/provider-core/src/server/failure.ts:269-324`（Effect 文件里的纯函数 ✓，测试 17 条）：先看和我们已有的 `redaction.ts` 重不重，只补缺的模式。
+- 【移植，先比对】T3 的脱敏正则 `packages/provider-core/src/server/failure.ts:269-324`（Effect 文件里的纯函数 ✓，测试 17 条）：先看和我们已有的 `redaction.ts` 重不重，只补缺的模式。（REMOTE-2b 没有做这一条，仍待比对。）
 - 只作参照：T3 `packages/client-runtime/src/state/gitActions.ts`（498 行，绑 gt-i18n ✓）里 push 的前置规则；`buildPrContentPrompt`（`packages/provider-core/src/server/textGenerationPrompts.ts:92-169`）——我们的 PR 正文由 completion report 确定地生成，不用模型写。
 
 ### REMOTE-3：读回 PR 状态，合并后落地
