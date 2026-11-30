@@ -52,6 +52,44 @@ BACKFILL = {
 }
 
 FULL = {
+    ('REMOTE-2a', '1'): {
+        'verdict': 'VERIFIED',
+        'reason': 'mission.deliver no longer stops because a repository has a remote: after the approval and the '
+        'integration head are checked it resolves the remote counterpart of the target branch and takes one of '
+        'three ways - the local fast-forward when there is none, the remote delivery when it is the one '
+        'finalization recorded, back to FINALIZING when it appeared, vanished or changed; the remote delivery '
+        'fetches once more, commits the started audit, then pushes the approved commit to the integration ref '
+        'of the remote in one hookless push without force, upstream or tags; the answer is read from the ref '
+        'line alone and only one of eight fixed words leaves the function; pushed consumes the approval and '
+        'moves the Mission to the new status AWAITING_MERGE in one write, which holds repository and target '
+        'and shows one pending item; the launcher verification passed (142 assertions); 26 tests in five new '
+        'files, most on real repositories, under both runners and three more times under each; the red check '
+        'on the host (the eighteen red titles fail at an assertion with the eight product files of main put '
+        'back, the eight control titles pass; the new spec fails at its refused-delivery expectation with the '
+        'delivery code of main built in); every tracked Mission spec passed; the fixture repository was not '
+        'touched; a first-pass review of the tests by an Opus subagent found no wrong title; the verifier read '
+        'the product diff, the delivery tests and the new spec in full; the union script failed 0; the two '
+        'existing unit test files changed only where the brief allowed; no other model CLI called',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'REMOTE-2b opens the pull request after the push, the order Henry chose on 2026-11-30 (pending item '
+            '37); REMOTE-3 reads the merge back and completes',
+            'no test pins the argument list of the push: the tests run real repositories and the sidecar pins '
+            'the fragments',
+            'the approval binds the completion report and not the push address, pushurl included: show remote '
+            'name and address on the approval card (M4-11b)',
+            'a successful push writes the remote-tracking ref of the pushed branch in the repository of the '
+            'user',
+            'a build from before this Task cannot read a database that holds AWAITING_MERGE: settle the schema '
+            'stamp before the first build goes out (VER-2)',
+            'check:e2e-typecheck-ratchet, which is in no gate, asks to prune the baseline line of '
+            'relay-region-correction.unit.test.ts',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+    },
     ('REMOTE-1b', '1'): {
         'verdict': 'VERIFIED',
         'reason': 'the Mission page starts with the plain call and, when the Control Plane refuses with '
