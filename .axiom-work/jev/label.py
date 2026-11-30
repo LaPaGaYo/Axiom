@@ -52,6 +52,54 @@ BACKFILL = {
 }
 
 FULL = {
+    ('REMOTE-1a', '1'): {
+        'verdict': 'VERIFIED',
+        'reason': 'axiom.mission.start resolves the remote counterpart of the target branch (configured '
+        'upstream, else origin with the same name, else none), fetches that one branch with hooks off and '
+        'builds the integration branch on the fetched commit; three refusals with fixed sentences (remote '
+        'unavailable with one of seven failure words, configured upstream gone, local branch ahead without the '
+        'acknowledgement); the base audit event records the target; finalization fetches again, compares with '
+        'the fetched commit and records the target ref; delivery unchanged; the failure classifier is ported '
+        'from T3 Code with its header and its regular expressions were compared with the source by a script; '
+        'main process and shared contract only; the launcher verification passed (122 assertions) on the commit '
+        'of the Worker and again on the corrected candidate; 25 tests in six new files (26 with fix 1) under both '
+        'runners and three more times under each; the red check on the host, twice (the five start titles fail '
+        'at an assertion with the handler of main put back, the control titles pass; the new spec fails at its '
+        'first expectation about the integration branch with the old handler and finalizer built in); every '
+        'tracked Mission spec passed on the candidate build, one of them only in three isolated reruns after '
+        'two of its titles failed once in the full round for a cause that is not established and lies outside '
+        'the Task; one verifier change of three parts, all caused by the '
+        'format string and argument list of the brief and not by the attempt: the lookup split its fields on a '
+        'vertical bar, which git allows in branch and remote names; a wildcard merge value turned the one fetch '
+        'into a fetch of every branch; the fetch recursed into checked-out submodules, whose failure fails the '
+        'whole fetch; each was reproduced with git before the change, and a second Opus subagent that had not '
+        'seen the review read the change and repeated the experiments; a first-pass review by an Opus subagent '
+        'found the first two and the verifier confirmed them; the union script failed 0; no existing test file '
+        'changed except the two test-support files the brief names; no other model CLI called',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'the page cannot send the acknowledgement and shows no text for a finalization that cannot fetch: '
+            'REMOTE-1b',
+            'planning still reads the local branch, because planning happens before the start',
+            'finalization resolves the counterpart afresh whatever the Mission started from',
+            'a start that reuses an existing integration branch records the old base as sha and the new fetch '
+            'as target.head',
+            'the fetch before delivery and the push belong to REMOTE-2a, which reuses the lookup and the fetch',
+            'a brief that fixes a git format string must separate fields with NUL, and one that fixes a fetch '
+            'argument list must say what happens with submodules: the fact-check and the stand-in of this brief '
+            'did not catch either',
+            'one spec run failed in the first host check for a cause outside this Task: the restarted main '
+            'process got database is locked from the first pragma of the kernel database constructor, which '
+            'runs before the busy timeout is set',
+            'mission-review-actions failed once in the second host check and passed three times alone right '
+            'after; the machine had fseventsd as its busiest process; cause not established',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+        'failures': {'20261128T100029': [('flaky', 'verification_record:REMOTE-1a-1: the unchanged spec mission-daemon-lost-continuation (title M3-06-2b-4) timed out once waiting for attempt.failed after the restart; the kept profile shows that the restarted main process got database is locked from the first pragma of the kernel database constructor, which runs before the busy timeout is set, and wrote no audit row afterwards; the candidate touches no start-up or database code; the spec passed in the second host check')], '20261128T105449': [('flaky', 'verification_record:REMOTE-1a-1: the unchanged spec mission-review-actions failed once in the second host check (two of its five titles) after passing in the first host check, and passed three times alone on the same tree right after; its fixture has no remote, so the lookup of the candidate finds no counterpart and no fetch runs; cause not established'), ('flaky', 'verification_record:REMOTE-1a-1: the unchanged spec mission-review-actions failed once in the second host check (two of its five titles) after passing in the first host check, and passed three times alone on the same tree right after; its fixture has no remote, so the lookup of the candidate finds no counterpart and no fetch runs; cause not established')]},
+    },
     ('M3-09-4c-2c', '1'): {
         'verdict': 'VERIFIED',
         'reason': 'the Mission page shows a Providers section after Policy (who plans, who works, the providers '
