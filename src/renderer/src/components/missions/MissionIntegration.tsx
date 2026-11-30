@@ -3,6 +3,7 @@ import { translate } from '@/i18n/i18n'
 import type { MissionIntegration as MissionIntegrationView } from '../../../../shared/axiom-contract/integration-batch'
 import type { TaskListItem } from '../../../../shared/axiom-contract/task-params'
 import { integrationStatusLabel } from './integration-status-copy'
+import { MissionRemoteTarget } from './MissionRemoteTarget'
 
 export function MissionIntegration({
   integration,
@@ -45,6 +46,9 @@ export function MissionIntegration({
               {integration.recordedHead.slice(0, 7)}
             </dd>
           </div>
+          {integration.remoteTarget && (
+            <MissionRemoteTarget remoteTarget={integration.remoteTarget} />
+          )}
         </dl>
       )}
       {tasksWithBatch.length === 0 ? (

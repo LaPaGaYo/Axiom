@@ -133,7 +133,7 @@ export function MissionFinalization({ finalization }: { finalization?: Finalizat
         <p>
           {finalization.outcome === 'ready'
             ? translate('missions.finalizationPassed', 'All completion gate items passed')
-            : finalizationStopLabel(finalization.reason)}
+            : finalizationStopLabel(finalization.reason, finalization.targetRef)}
         </p>
       </div>
       <dl className="space-y-2 text-sm">
@@ -151,6 +151,16 @@ export function MissionFinalization({ finalization }: { finalization?: Finalizat
           </dt>
           <dd className="break-all font-mono">{finalization.targetBranch}</dd>
         </div>
+        {finalization.targetRef && (
+          <div>
+            <dt className="text-muted-foreground">
+              {translate('missions.finalizationTargetRef', 'Compared with')}
+            </dt>
+            <dd className="break-all font-mono" data-testid="finalization-target-ref">
+              {finalization.targetRef}
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-muted-foreground">
             {translate('missions.finalizationTargetHead', 'Target head')}
