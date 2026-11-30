@@ -52,6 +52,65 @@ BACKFILL = {
 }
 
 FULL = {
+    ('M3-09-4c-2d', '2'): {
+        'verdict': 'VERIFIED',
+        'reason': 'attempt 2 of two, on top of attempt 1: the two new selects of the Providers form accept only a '
+        'value they offer - the model select the placeholder of the provider default, a listed model or the model '
+        'the draft already holds, the effort select the default or one of the four efforts - so the empty value '
+        'the real select reports when its options change together with its value no longer reaches the draft; '
+        'two unit tests fire that value and the spec changes the provider and changes it back; the launcher '
+        'verification passed (110 assertions); on the host, with the component of attempt 1 written back the two '
+        'new titles fail at an assertion and with it built in the spec fails where it expects the model again; '
+        'the red check against main (eighteen red titles fail at an assertion, nine control titles pass); every '
+        'tracked Mission spec passed; the verifier read the whole change of attempt 2 and looked at the form on '
+        'the real page again in English and Chinese with a check after every choice. The Task as a whole: a '
+        'model select and an effort select under each role; role-model-options.ts is the one file that asks the '
+        'kernel - the models are its built-in list of the provider, the efforts are those of the four that the '
+        'launch check accepts; a provider other than the one the form opened with sets the model of the role '
+        'back and the confirmation names it, the opened provider brings the opened model back; a stored model '
+        'outside the list and a stored effort the model does not offer are shown and kept; a save alters only '
+        'the changed fields; in the AgentFactory the model of a role is no longer used on a provider other than '
+        'the one the role names; twenty-seven titles in four files under both runners; the union script failed '
+        '0; the existing test files changed only where the brief allowed; no other model CLI called',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'a model outside the built-in list can only be set with the CLI; the list does not know which models '
+            'an account can use',
+            'an effort without a model reaches only Codex and Claude Workers on macOS and Linux and a Claude '
+            'Planner: the kernel refuses an effort without a model, and this Task only says so in the form',
+            'a Task whose earlier Attempt ran on a fallback provider with the model of the role starts its next '
+            'Attempt in a fresh session once',
+            'routing.models, preferredProviders, providerConcurrency, crossProvider and highRiskTier still have '
+            'no control on the page',
+            'the contract still accepts an empty string as the model of a role (now only through the CLI); tightening '
+            'the schema is a contract change',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+    },
+    ('M3-09-4c-2d', '1'): {
+        'verdict': 'NEEDS_FIX',
+        'reason': 'the launcher verification passed (105 assertions), the review of the code found nothing and the '
+        'host check passed (both runners, the red check against main, every tracked Mission spec); the look of '
+        'the verifier at the real page then found one defect: a provider changed and changed back to the one the '
+        'form opened with left the model select blank and the model of the draft an empty string, which a save '
+        'would have stored - the real select reports an empty value when its options change together with its '
+        'value, and the new component passed on whatever it was handed; the unit tests replace the select by a '
+        'native one and could not see it, and the spec never went back to the opened provider; no verifier fix '
+        'of product code - the defect went back to the Worker as attempt 2 on the same branch',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'a spec of a form with selects that depend on each other should change a choice and change it back '
+            'on the real page',
+            'a brief for such a form should require that a select ignores a value it does not offer',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+    },
     ('REMOTE-2a', '1'): {
         'verdict': 'VERIFIED',
         'reason': 'mission.deliver no longer stops because a repository has a remote: after the approval and the '
