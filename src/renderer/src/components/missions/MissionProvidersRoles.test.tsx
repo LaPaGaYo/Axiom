@@ -242,3 +242,27 @@ it('lets a person set back a stored model of a role without a provider', async (
   await save()
   expect(onSave.mock.calls[0]?.[0].patch.routing?.roles).toEqual({})
 })
+
+it('keeps the model of the draft when the model select reports an empty value', async () => {
+  expect(selects()).toHaveLength(6)
+  change(4, '')
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save providers' }).disabled).toBe(
+    true
+  )
+  expect(selects()[4].value).toBe('gpt-5.5')
+  expect(selects()[5].value).toBe('high')
+  await save()
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+it('keeps the effort of the draft when the effort select reports an empty value', async () => {
+  expect(selects()).toHaveLength(6)
+  change(5, '')
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save providers' }).disabled).toBe(
+    true
+  )
+  expect(selects()[4].value).toBe('gpt-5.5')
+  expect(selects()[5].value).toBe('high')
+  await save()
+  expect(onSave).not.toHaveBeenCalled()
+})

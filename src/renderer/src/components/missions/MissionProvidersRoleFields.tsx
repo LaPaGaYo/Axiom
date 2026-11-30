@@ -59,9 +59,16 @@ export function MissionProvidersRoleFields({
         <Select
           value={draft.model ?? MODEL_DEFAULT}
           disabled={busy || (!draft.provider && !draft.model)}
-          onValueChange={(value) =>
-            onChange(chooseRoleModel(draft, value === MODEL_DEFAULT ? null : value))
-          }
+          onValueChange={(value) => {
+            // Radix can report an empty value while its options change.
+            if (
+              value === MODEL_DEFAULT ||
+              models.some((model) => model.id === value) ||
+              (draft.model && value === draft.model)
+            ) {
+              onChange(chooseRoleModel(draft, value === MODEL_DEFAULT ? null : value))
+            }
+          }}
         >
           <SelectTrigger
             id={`${id}-model`}
@@ -101,7 +108,12 @@ export function MissionProvidersRoleFields({
         <Select
           value={draft.effort ?? 'default'}
           disabled={busy || (!efforts.length && !draft.effort)}
-          onValueChange={(value) => onChange({ ...draft, effort: readRoleEffort(value) })}
+          onValueChange={(value) => {
+            const effort = readRoleEffort(value)
+            if (value === 'default' || effort !== null) {
+              onChange({ ...draft, effort })
+            }
+          }}
         >
           <SelectTrigger
             id={`${id}-effort`}
