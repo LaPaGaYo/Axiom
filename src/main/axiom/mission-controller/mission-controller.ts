@@ -2,6 +2,7 @@ import type { ScheduleTrigger } from '../scheduler/scheduler'
 import * as deliveryDecision from '../approval/delivery-decision'
 import * as deliveryCheck from '../approval/delivery-check'
 import * as deliveryWrite from '../delivery/delivery-write'
+import * as reviewWrite from '../delivery/review-write'
 import { requestDeliveryApproval, revokeDeliveryApprovals } from '../approval/delivery-approval'
 import { createTask } from './task-creation'
 import { assertMissionStartable, startExecution } from './mission-start-guard'
@@ -204,6 +205,9 @@ export class MissionController {
     return deliveryCheck.result(
       this.write('delivery_check', () => deliveryCheck.check(this.ctx, input))
     )
+  }
+  recordReview(input: reviewWrite.ReviewWrite) {
+    return this.write('review_write', () => reviewWrite.recordReview(this.ctx, input))
   }
   settleDelivery(input: deliveryWrite.DeliveryWrite) {
     const result = this.write('delivery_write', () => deliveryWrite.settle(this.ctx, input))

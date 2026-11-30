@@ -31,8 +31,8 @@ export const AXIOM_MISSION_METHODS = [
     permission: 'workspace',
     params: MissionDeliverParams,
     handler: async (p, ctx) => {
-      const { missions, store } = getAxiomControlPlane(ctx.runtime)
-      const result = await deliverMission(ctx.runtime, missions, {
+      const { missions, store, artifacts } = getAxiomControlPlane(ctx.runtime)
+      const result = await deliverMission(ctx.runtime, missions, artifacts, {
         ...p,
         via: ctx.caller?.kind ?? 'unknown'
       })

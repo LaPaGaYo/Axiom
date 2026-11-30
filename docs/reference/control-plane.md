@@ -671,9 +671,43 @@ READY_FOR_APPROVAL 的最新 delivery Approval 为 GRANTED 且 hash 匹配当前
 
 pushDelivery 的 catch 截住 git 原错误与 stdout / stderr；只让固定词离开，不把输出、地址、cause 送进错误、审计、日志或 RPC。失败的待处理项按形状接收 failure（小写字母与下划线，最多 40 字符，其余 unknown），target_remote_unavailable 说明取不到对应分支、远端可达后可再用同一批准，push_failed 说明未确认推送、同一批准重试安全。批准前的 pending / granted 句子在 ready 有 targetRef 时说明交付会推集成分支，并列出该 tracking ref；本地两句话不变。
 
-AWAITING_MERGE 非终态：合同允许 COMPLETED、PAUSED、BLOCKED、FAILED、CANCELED，PAUSED / BLOCKED 可恢复到它；占用 repository 与 targetBranch，第二个 Mission 无法开始。待处理视图有一个 blocking 的 awaiting_merge，since 为批准的 executedAt，唯一 action 为 axiom.mission.cancel；句子说明分支已推、等人在托管平台合并，消费审计完整时列出 remote/branch 与提交前七位，旧审计缺字段时仍给普通句子。REMOTE-3 前没有自动离开它的路径，实际只能暂停、阻塞、失败或取消；REMOTE-2b 前不开 PR。
+AWAITING_MERGE 非终态：合同允许 COMPLETED、PAUSED、BLOCKED、FAILED、CANCELED，PAUSED / BLOCKED 可恢复到它；占用 repository 与 targetBranch，第二个 Mission 无法开始。待处理视图有一个 blocking 的 awaiting_merge，since 为批准的 executedAt，唯一 action 为 axiom.mission.cancel；句子说明分支已推、等人在托管平台合并，消费审计完整时列出 remote/branch 与提交前七位，旧审计缺字段时仍给普通句子。REMOTE-3 前没有自动离开它的路径，实际只能暂停、阻塞、失败或取消；REMOTE-2b 在推送结算后紧接着尝试开 PR 或 MR，见下一节。
 
 限制：批准仍只绑定完成报告，不绑定远端地址或目的地，推送采用当时的仓库配置（包括 pushurl）；批准文案虽列出 tracking ref，批准本身仍只绑定报告。仓库 pre-push 不运行；成功推送会写用户仓库内该分支的 remote-tracking ref，但不写 branch.*。推送每次限时 120 秒；已到远端而答复丢失显示失败，再交付时同提交成为 up to date 并结算。取消等待合并的 Mission 保留远端分支。远端目标已持有集成提交时直接完成，本地同名分支不快进（REMOTE-3）。未知失败为 unknown，权限拒绝只认识 GitHub 措辞。旧 build 读不了包含新状态的数据库；status 为无 CHECK 的文本列且旧版未发布，本次不加 schema 步骤。交付仍只有进程内锁，没有 outbox 或持久锁，写远端与记账间的崩溃仍靠后续交付重试。
+
+### Review on the hosting platform（REMOTE-2b）
+
+REMOTE-2a 的 pushed 结算提交之后，同一次 `axiom.mission.deliver` 在 controller 写事务之外尝试打开 review；此前的检查、抓取、推送、消费和审计形状不变。无论 review 成功与否，交付都已发生：Mission 保持 AWAITING_MERGE，Approval 保持 CONSUMED / pushed，RPC 仍返回结算时的 `{mission, approval}`。本地与 up_to_date 路径不做这一步。没有模型参与、没有新 RPC、参数、状态、表或 schema step。
+
+入口先要求对应分支的 remote 字面等于 origin，否则 remote_not_origin，不读地址。随后只用 Axiom 的 git read 读取 `git remote get-url origin`；读取失败按没有候选处理。纯函数先排除 file:（内核 Azure parser 在检查 scheme 前认 SSH host），再用 parseHostedRemote 识别 github.com（含 ssh.github.com 的规范化）、gitlab.com、bitbucket.org，各只给一个候选；否则 parseAzureDevOpsRepoRef 识别 dev.azure.com、ssh.dev.azure.com、*.visualstudio.com 的云端地址，只给 azure-devops（SSH 的 host 记 dev.azure.com）。其它主机若被 Azure 的 `_git` 约定识别为 Server，直接没有候选；否则 parseGiteaRepoRef 识别网络地址，按 gitlab、github 排列，只有主机等于 `ORCA_GITEA_API_BASE_URL` 的 hostname 才追加 gitea。磁盘路径、file:、Azure DevOps Server 没有候选；未知主机不会仅凭 Gitea 的宽泛认领而获得它的 token。
+
+候选按顺序经 getForgeProviderById 的 resolveRepository，context 为 `{repoPath, executionHostId:'local'}`，首个 truthy 者胜出，其后不问。众所周知的云端只读地址；其它主机走内核的 glab 登录探测，再走 gh 的 Enterprise 登录库存（SSH 别名由内核本地展开）。都不认领则 unsupported_host。选定后先问 `isProviderAuthenticated(id, repoPath, 'local')`；没有登录（含缺 CLI）只记 not_signed_in 与 reviewCopy 的 authInstruction，绝不 create。Gitea 同时需要匹配的配置地址与 token；其余不认识或未登录的主机由人手动开。
+
+RPC 把 plane 的 artifacts 传给交付，delivery 不自行找 Control Plane。主进程读 ready.reportArtifactId：metadata.kind 必须 completion_report，mediaType 分号前必须 application/json，missionId 必须相同，sha256 必须等于 ready.reportSha256（也是已消费 Approval.inputsHash）；再核对 bytes 的 hash，严格 UTF-8 解码并用 CompletionReportSchema 解析，内容的 Mission id 也须相同。读取、解码、校验或解析失败都只是 report_unreadable，不发送内容；不改 ArtifactStore、报告合同或收尾。
+
+reviewText 是纯函数：标题取 objective 第一个可用行，压缩空白、去控制字符、截至 100 字符，无可用行则 Axiom Mission 加 Mission id。正文固定顺序：目标与约束；验收 criterion 及覆盖它的 Task ids；每个 Task 的标题、stage、候选提交、验证状态与每条命令及结果、人工处置理由、集成树回归状态与 merge commit、summary、limitations、risks、follow-ups、open questions、可选取消理由；计划风险与报告风险；How to revert 的 merge commits；最后用 artifact id 和 sha256 指向本地完整证据。报告内人或模型写的所有正文文本均进代码围栏，反引号长度大于其中最长连续反引号且至少三；避免把 Worker 的 fixes #12、提及、链接或图片当作平台 Markdown。标题是按上述规则取得的普通标题；平台对代码块内关闭 issue 词的处理未实测。
+
+每段自由文本在脱敏后最多 2,000 个 UTF-16 code units（含固定截断提示），超出写 `[Full text is in the local completion report.]`；标题在脱敏后最多 100 个，同样按 code units 计数，两处截断遇到 surrogate pair 都退一个单位，绝不切出半个字符。正文严格小于 60,000 字符，从末尾省掉完整 Task 段并写 `Further Task sections are in the local completion report.`；若非 Task 列表本身已接近总限，四个固定部分各限 12,000 字符，只省完整条目并提示本地报告，保留骨架与结尾证据。预算只计最终发送的已脱敏、已截断、已围栏文本，不再比较脱敏前后两个长度。相同报告与证据引用得到相同字节；不读模板，不开 draft。60,000 为保守预算，所依据的 GitHub 65,536 上限未向真实平台验证。
+
+每个人或模型写的文本单独依次经 redactContext、内核 redactString，然后截断，再按剩余内容计算围栏；标题行也先单独脱敏再截断。Axiom 的骨架和标识不脱敏，组装后的正文绝不再次脱敏：匹配跨行空白的规则可能把围栏行当作值吃掉，使下一段变成围栏外的 Markdown。reviewText 返回 title、body、redacted，step 原样发送前两项并记录后者；任一文本变化写 redacted=true，bodySha256 是实际发送正文的 sha256。命中仍发送脱敏文本，不让不可编辑的完成报告卡住交付，没有第三份规则表。限制是只有跨两个文本才成立的模式不再匹配，例如私钥的 begin 与 end 标记分别位于不同文本；每段仍各自围栏。内核也改写带标签的值与 KEY=value 行，无论是否秘密，因此 review 中的句子或命令可能不同，本地报告仍是证据。
+
+直接调用所选适配器的 `createReview(repoPath, {provider, base: counterpart.branch, head: 'axiom/integration/<missionId>', title, body, draft:false, useTemplate:false}, 'local')`。没有 options、worktreePath、按 repository 绑定的 gh 账号、labels、reviewers 或 assignees；使用用户环境中的登录。绕过要求当前 checkout 分支的 createHostedReview，不调用它，也不做内核 branch cache invalidation，source-control 面板可能直到 cache 到期仍显示 no review。不打开浏览器、不构造任何链接；M4-11b 才有平台新 review 页按钮与复制标题、正文的按钮。
+
+成功以及 already_exists 且有 existingReview 都记 `mission.review_opened`：after 为 `{approvalId, provider, verified, number?, url?, head, base, reused, bodySha256, redacted, via}`；head 是集成提交，base 是对应远端分支短名；reused 只在后一种为 true；verified 只有 github 且 gate host=github.com 才为 true。number 只留正整数，url 只留能解析为 http/https、没有 username/password、hostname 小写后等于 gate host 的地址；不合格字段省略但仍算 opened。其它结果记 `mission.review_unavailable`：after 为 `{approvalId, reason, provider?, remedy?, via}`，provider 在已选定后才有，remedy 只给 not_signed_in，取 reviewCopy。两者均 objectKind=mission、objectId=missionId、actor=MissionController、before=null；事件常量就在 writer 旁。
+
+原因固定为八词：remote_not_origin 是远端名不符；unsupported_host 是地址没有候选、无候选认领或内核 unsupported_provider；report_unreadable 是报告读取检查失败；not_signed_in 是登录检查失败或内核 auth_required；validation 来自内核 validation；unknown_completion 来自 unknown_completion、timeout 或没有 existingReview 的 already_exists；target_remote_changed 仅在重试时对应 ref 不同或消失；unknown 包含 unknown、push_failed、未知代码与任何未分类异常。review-step 的 catch 不传播 error、cause、stdout、stderr、HTTP body 或 origin 地址，只写固定词；controller 写若被拒也吞掉，不改变交付答复。
+
+MissionController 只新增 recordReview，一个 write 包住 delivery/review-write 的函数。同一个输入可只查资格或带结果写一行：必须 AWAITING_MERGE、该 Mission 最新 delivery Approval 的 id 相符且 CONSUMED / pushed、最新 finalization 为 ready 且 report hash 相符；否则不写。它同时读 Mission 最新 review 事件是否为本批准的 review_opened；是则不再写结果。过程不改 Mission 或 Approval。
+
+再次调用相同桌面方法与已消费批准 id，先取原 delivery 锁并做上述检查；已有 opened 就原样回答，不读 Git、报告或 provider；否则重新本地 resolveTargetRemote，ref 必须等于 ready.targetRef，不同或没有对应分支记 target_remote_changed。相同则只跑 review，用记录中的 integrationHead、固定分支 head 和该 counterpart 的 base，不 fetch、不 push、不再消费或请求批准。其它 id、Approval 状态与 Mission 状态原封不动交给原 checkDelivery，保留原拒绝代码与 data。文本只由已批准报告决定；重试合法性与结果落盘都在 controller 检查，Mission 已改变时不落结果。
+
+awaiting_merge 保留原句（有目的地审计时含 remote/branch 与提交前七位，否则普通句）、blocking=true、since、唯一 axiom.mission.cancel action。最新 review 行须属于已消费批准：opened 追加 ` A <label> #<number> is open at <url>.`，无 number 或 url 省相应片段，verified=false 在句号前加 ` (on a hosting platform Axiom has not verified)`；label 在 gitlab 为 merge request，其余 pull request。unavailable 追加 ` No <label> was opened (<reason>).`，有 remedy 再加空格、remedy 与句号，然后 ` Delivering again with the same approval retries it; it can also be opened by hand on the hosting platform.`。没有相符行时原句逐字不变。
+
+读取按形状：reason 匹配 ^[a-z_]{1,40}$，否则 unknown；number 为正整数；url 须 http:// 或 https://、字母数字点连字符 hostname、可选数字 port、斜线及无空白后缀；remedy 须 ^[A-Za-z0-9 _>-]{1,80}$。无效可选字段省略，不展示其它字段，不构造链接。批准前 pending 与 granted 仅当 ready 有 targetRef 时，在原远端说明后加 ` A pull or merge request against that branch is then opened where a sign-in for the hosting platform is configured.`；本地句子不变。
+
+限制：0.1 只将 github.com 的 GitHub 记为已验证，其余均未验证；所有测试只用 fake provider，真实账号试用留给所有者首次上手前。对应远端必须 origin；Server、未登录主机手动开。gh / glab 显式 head 未 checkout 的自身行为未试；GitHub / GitLab 在 create 内只复用该 head/base 的 open review，若执行 create 时旧 review 已关闭可开新 review；但本地已有 opened 记录的重试不读回、不重开。三个 REST 适配按 head 查任何状态，closed / merged 也可能 reused。失败 create 的原始输出仍可能由内核 console.warn 写到控制台（不进入 Axiom 的错误、审计或答复）；GitLab 把标题与正文放在 glab 参数列表。
+
+锁持有期间可能等非已知主机的 glab 10/30 秒探测、gh 的 SSH 展开 5 秒与库存 30 秒、一次登录检查 30 秒、create 60 秒。内核记住被拒的 GitLab 主机探测五分钟、GitHub Enterprise 库存 miss 一分钟，刚登录后重试可能暂时仍 unsupported_host；checkout 的 origin 解析还可能缓存到进程结束，改地址后须重启才按新地址。pushurl / insteadOf 使推送地址和 origin fetch 地址不同时，分支与 review 可能在不同地方。远端已开而答复丢失会是 unknown_completion 或 unknown，再次 create 可找到它；创建后不更新文本，也不读回 CI、review 或合并（REMOTE-3）。进程内锁和同调用副作用保留，outbox、SourceControlHost 端口与自动重启恢复在 0.1 之后（D87 第 46 件修订）。
 
 ### Scheduler sweep（SWEEP-1）
 

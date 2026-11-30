@@ -6,6 +6,8 @@ import { fetchTargetRemote } from '../integration/target-remote-fetch'
 import { MissionControllerError } from '../mission-controller/controller-context'
 import type { MissionController } from '../mission-controller/mission-controller'
 import { pushDelivery } from './delivery-push'
+import type { ReviewArtifacts } from './review-report'
+import { openDeliveryReview } from './review-step'
 
 export async function deliverRemote(
   missions: MissionController,
@@ -13,7 +15,8 @@ export async function deliverRemote(
   repoPath: string,
   target: TargetRemote,
   record: MissionFinalization,
-  integrationHead: string
+  integrationHead: string,
+  artifacts: ReviewArtifacts
 ) {
   let fetched: Awaited<ReturnType<typeof fetchTargetRemote>>
   try {
@@ -47,7 +50,28 @@ export async function deliverRemote(
   const destination = { remote: target.remote, branch: ref.slice('refs/heads/'.length) }
   missions.settleDelivery({ ...input, kind: 'started', destination })
   const result = await pushDelivery(repoPath, target.remote, integrationHead, ref)
-  return result === 'pushed'
-    ? missions.settleDelivery({ ...input, kind: 'completed', outcome: 'pushed', destination })
-    : missions.settleDelivery({ ...input, kind: 'stopped', reason: 'push_failed', failure: result })
+  if (result !== 'pushed') {
+    return missions.settleDelivery({
+      ...input,
+      kind: 'stopped',
+      reason: 'push_failed',
+      failure: result
+    })
+  }
+  const settled = missions.settleDelivery({
+    ...input,
+    kind: 'completed',
+    outcome: 'pushed',
+    destination
+  })
+  await openDeliveryReview({
+    write: missions.recordReview.bind(missions),
+    artifacts,
+    input,
+    repoPath,
+    target,
+    record,
+    integrationHead
+  })
+  return settled
 }
