@@ -75,3 +75,11 @@ M4-11a	M4-10	! git grep -q "completion_report" -- src/renderer src/cli src/prelo
 # and by a pin that the handler names neither.
 M3-09-4c-2a	M3-09-4c-1	git grep -q "approval_required" -- src/main/runtime/rpc/methods/axiom/policy.ts
 M3-09-4c-2a	M3-09-4c-1	git grep -q "policy.updated" -- src/main/runtime/rpc/methods/axiom/policy.ts
+# REMOTE-2a (delivery to a remote, first half; D92 d and j as revised 2026-11-28, D89 as revised 2026-11-28) opens the
+# delivery that M4-8a stopped: a repository with a remote no longer stops with remote_configured, so the stop word
+# leaves the delivery code, the test that named the remote case is retitled, and the M4-2b e2e test no longer keeps
+# the fixture repository as origin (a delivery must never push there). M4-8a's docs pin stays: the Local delivery
+# section keeps the word as history.
+REMOTE-2a	M4-8a	git grep -q -F "remote_configured" -- src/main/axiom/delivery ':(exclude)*.test.ts' ':(exclude)*.test-support.ts'
+REMOTE-2a	M4-8a	git grep -q -F "mission.deliver stops and moves no branch when the repository has a remote or demands verified signatures or the integration head is not the recorded one" -- src/main/axiom src/shared/axiom-contract
+REMOTE-2a	M4-8a	git grep -q -F -e "remote" -- tests/e2e/mission-integration.spec.ts
