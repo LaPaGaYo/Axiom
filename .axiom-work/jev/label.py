@@ -52,6 +52,47 @@ BACKFILL = {
 }
 
 FULL = {
+    ('REMOTE-1b', '1'): {
+        'verdict': 'VERIFIED',
+        'reason': 'the Mission page starts with the plain call and, when the Control Plane refuses with '
+        'target_local_ahead and the refusal data parses, asks through its own confirmation whether to start '
+        'without the local-only commits; only the confirm sends the acknowledgement; a refusal that carries a '
+        'failure word shows it; mission.show carries the remote target recorded by the latest base event, read '
+        'with the filtered audit query; the Integration block shows remote branch, remote commit and how the '
+        'local branch stood; the Finalization block and the Mission Home item name the compared ref and speak '
+        'of the upstream when the upstream is gone; thirteen strings in en and zh; renderer, two read models '
+        'and the shared contract; the launcher verification passed on the commit of the Worker (151 '
+        'assertions) and on the corrected candidate (the same assertions with four scope guards widened to '
+        'admit one spec file, 153); 28 tests in six new files under both runners and three more times under '
+        'each; the red check on the host, twice (the nineteen red titles fail at an assertion with the eight '
+        'product files of main put back, the nine control titles pass; the new spec fails at its first '
+        'expectation after the second click with the controller of main built in); every tracked Mission '
+        'spec passed on the corrected candidate; one verifier change, test only, caused by the brief and '
+        'not by the attempt: an existing spec that keeps the fixture as origin compares the whole integration '
+        'object of mission.show, which gains remoteTarget, and the brief had said that no existing spec '
+        'changes; the Worker cannot run Electron specs; a first-pass review of the tests by an Opus subagent '
+        'found no wrong title; the verifier read the product diff and the new spec in full; the union script '
+        'failed 0; no existing unit test file changed; no other model CLI called',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'REMOTE-2a takes the remote away from the scene of mission-integration.spec.ts again: its brief '
+            'must send the expectation of the integration object back to two keys',
+            'when a Task adds a key to an RPC answer, the fact-check must look for whole-object comparisons of '
+            'that answer in unit tests and in tests/e2e',
+            'the two base event names are literals in the writer and in two readers: centralise them (D93 1c)',
+            'when the local branch is both ahead and behind, the Integration block joins its two sentences '
+            'with one space, as the brief said, and reads badly: put the change into the brief of M4-11b',
+            'the CLI cannot send the acknowledgement; a finalization that cannot fetch still shows only '
+            'finalization_unavailable',
+            'check:e2e-typecheck-ratchet, which is in no gate, asks to prune the baseline line of '
+            'relay-region-correction.unit.test.ts',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+        'failures': {'20261130T062549': [('candidate', 'verification_record:REMOTE-1b-1: the unchanged spec mission-integration (title M4-2b) failed at its line 192 in the first host check: it compares the whole integration object of axiom.mission.show, and the candidate adds remoteTarget to it for a Mission that started against a remote, as the brief asked; the spec was corrected by verifier fix 1')]},
+    },
     ('REMOTE-1a', '1'): {
         'verdict': 'VERIFIED',
         'reason': 'axiom.mission.start resolves the remote counterpart of the target branch (configured '
