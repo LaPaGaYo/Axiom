@@ -185,6 +185,7 @@ Henry 2026-11-27 要的复查：0.1 还没做的任务里，Orca 内核和 T3 Co
 - 【薄层】`agentSessionEffortLevels`（`src/shared/agent-session-effort-levels.ts:4`）：入参是 wire 上的 model option。
 - 【我们已有】`RoleRoutingSchema`（`src/shared/axiom-contract/mission-objects.ts:187`：`{provider?, model?, effort?}`）。第 26 件说的问题在 `src/main/axiom/agent-factory/agent-factory.ts:146-153` ✓：不管最后选中的是哪一家 provider，都先用角色上写的模型。
 - T3 只作参照：`apps/server/src/provider/model-manifest.json` 的格式。
+- 合入后的实际（M3-09-4c-2d）：下拉用的是 Mission 页已有的 `Select`；可选的力度问内核的启动检查 `checkAgentLaunchModelPreferences`（`src/shared/agent-launch-model-preferences.ts`），模型列表取 `getAgentSessionOptionCatalog`，两者都经 `src/renderer/src/components/missions/role-model-options.ts`。上面列的 `NativeChatModelCombobox` 与 `agentSessionEffortLevels` 没有用上：前者绑着原生对话的会话选项，后者吃的是主机运行时报上来的选项，不是这份静态列表。
 
 ### VER-2、VER-3：版本与发布
 
