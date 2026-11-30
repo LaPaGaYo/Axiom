@@ -420,7 +420,7 @@ ContextPackage 是可寻址（`id = sha256(manifest)`）、可复现、最小充
 - 目标分支：用户指定（默认仓库默认分支）；Delivery = 把集成基线交到目标分支：有远程时开 PR，没有远程时本地快进合入（D92 d、h）；
 - 目标分支与集成基线都是受保护分支：Worker Attempt 永不直接合入。
 
-**现状（REMOTE-1a）**：目标分支在远端有对应分支时（目标分支配置的上游；没有配置而仓库有 `origin` 时是 `origin` 上的同名分支），`axiom.mission.start` 先只取这一条分支（不取标签、不递归子模块、关仓库的 hooks），集成基线建在取到的提交上而不是本地分支上，基线审计的 `after.target` 记下远端、分支、取到的提交，以及本地分支比它多、少几个提交；本地的同名分支不被改动（D92 j）。取不到、配置的上游在远端已不存在、或本地分支有远端没有的提交而调用方没有确认时拒绝开始（`target_remote_unavailable`、`target_remote_branch_missing`、`target_local_ahead`），不建集成基线，Mission 仍是 `PLANNED`。没有远端对应分支时与以前相同。收尾时再取一次，收尾判定对着取到的提交比较。规划发生在开始之前，Planner 读的仍是本地分支；页面上的确认随 REMOTE-1b，交付前的那一次取与推送随 REMOTE-2a。
+**现状（REMOTE-1a）**：目标分支在远端有对应分支时（目标分支配置的上游；没有配置而仓库有 `origin` 时是 `origin` 上的同名分支），`axiom.mission.start` 先只取这一条分支（不取标签、不递归子模块、关仓库的 hooks），集成基线建在取到的提交上而不是本地分支上，基线审计的 `after.target` 记下远端、分支、取到的提交，以及本地分支比它多、少几个提交；本地的同名分支不被改动（D92 j）。取不到、配置的上游在远端已不存在、或本地分支有远端没有的提交而调用方没有确认时拒绝开始（`target_remote_unavailable`、`target_remote_branch_missing`、`target_local_ahead`），不建集成基线，Mission 仍是 `PLANNED`。没有远端对应分支时与以前相同。收尾时再取一次，收尾判定对着取到的提交比较。规划发生在开始之前，Planner 读的仍是本地分支；页面上的确认由 REMOTE-1b 做了（被 `target_local_ahead` 拒绝后弹确认框，确认才带着 `acknowledgeLocalAhead` 再开始；Integration 块显示起步的远端分支、提交与本地分支的差距），交付前的那一次取与推送随 REMOTE-2a。
 
 ### 12.2 批次流程（V1：每批一个候选，D5）
 1. `INTEGRATION_READY` 候选按验证通过的先后排队（M4-2b：Scheduler 每一轮在重算就绪之后调用 `requestIntegrations`，按 Task 最近一次进入 `VERIFIED` 的审计序号发请求；回到 `INTEGRATION_READY` 而请求已经结束的 Task 重新入队，`pending` / `running` 的请求不动）；队列是 outbox 里的 `integration.apply`，同一 Mission 一次一个，单一 IntegrationController 串行处理，批次的记录在它动手时写入（`APPLYING`）；
