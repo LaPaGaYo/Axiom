@@ -111,6 +111,21 @@ test('REMOTE-2a: an approved Mission is pushed to its remote and waits to be mer
       const waiting = await pending()
       expect(waiting.items).toHaveLength(1)
       expect(waiting.items[0]?.reason).toBe('awaiting_merge')
+      expect(waiting.items[0]?.summary).toContain('unsupported_host')
+      expect(waiting.items[0]?.summary).toContain('Delivering again with the same approval')
+      const retried = MissionResponseSchema.parse(
+        await desktopCall(page, 'axiom.mission.deliver', input)
+      )
+      expect(retried.mission.status).toBe('AWAITING_MERGE')
+      expect(retried.approval).toMatchObject({
+        id: input.approvalId,
+        status: 'CONSUMED',
+        outcome: 'pushed'
+      })
+      const retriedWaiting = await pending()
+      expect(retriedWaiting.items).toHaveLength(1)
+      expect(retriedWaiting.items[0]?.reason).toBe('awaiting_merge')
+      expect(retriedWaiting.items[0]?.summary).toContain('unsupported_host')
       await page.getByRole('button', { name: 'Missions', exact: true }).click()
       await page
         .getByRole('navigation', { name: 'Mission list', exact: true })

@@ -37,7 +37,7 @@ function missionItem(ctx: WaitingContext, pending: PendingItems): MissionPending
     const approval = latestDeliveryApproval(store, mission.id)
     const record = missionFinalization(store, mission.id)
     const remoteDelivery = record?.targetRef
-      ? ` This delivery pushes the integration branch to the remote; target counterpart ${record.targetRef}.`
+      ? ` This delivery pushes the integration branch to the remote; target counterpart ${record.targetRef}. A pull or merge request against that branch is then opened where a sign-in for the hosting platform is configured.`
       : ''
     if (
       approval?.status === 'GRANTED' &&

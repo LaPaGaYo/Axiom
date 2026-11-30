@@ -7,6 +7,8 @@ import { MissionControllerError } from '../mission-controller/controller-context
 import type { MissionController } from '../mission-controller/mission-controller'
 import { resolveTargetRemote } from '../integration/target-remote'
 import { deliverRemote } from './remote-delivery'
+import type { ReviewArtifacts } from './review-report'
+import { retryDeliveryReview } from './review-retry'
 
 // ponytail: process-local exclusion only; persisted delivery recovery belongs to M4-4.
 const delivering = new Set<string>()
@@ -29,6 +31,7 @@ function absent(error: unknown) {
 export async function deliverMission(
   runtime: IntegrationRuntime,
   missions: MissionController,
+  artifacts: ReviewArtifacts,
   input: DeliveryInput
 ) {
   if (delivering.has(input.missionId)) {
@@ -36,6 +39,19 @@ export async function deliverMission(
   }
   delivering.add(input.missionId)
   try {
+    const retry = missions.recordReview(input)
+    if (retry) {
+      if (!retry.opened) {
+        await retryDeliveryReview(
+          runtime,
+          missions.recordReview.bind(missions),
+          artifacts,
+          input,
+          retry
+        )
+      }
+      return { mission: retry.mission, approval: retry.approval }
+    }
     const { mission, record } = missions.checkDelivery(input)
     let repoPath: string
     let integrationHead: string
@@ -67,7 +83,15 @@ export async function deliverMission(
       })
     }
     if (target) {
-      return await deliverRemote(missions, input, repoPath, target, record, integrationHead)
+      return await deliverRemote(
+        missions,
+        input,
+        repoPath,
+        target,
+        record,
+        integrationHead,
+        artifacts
+      )
     }
     try {
       try {
