@@ -72,8 +72,18 @@ export const TaskIntegrationSchema = z.object({
 })
 export type TaskIntegration = z.infer<typeof TaskIntegrationSchema>
 
+export const MissionRemoteTargetSchema = z.object({
+  remote: z.string().min(1),
+  branch: z.string().min(1),
+  head: GitObjectIdSchema,
+  ahead: z.number().int().nonnegative(),
+  behind: z.number().int().nonnegative()
+})
+export type MissionRemoteTarget = z.infer<typeof MissionRemoteTargetSchema>
+
 export const MissionIntegrationSchema = z.object({
   branch: z.string().min(1),
-  recordedHead: GitObjectIdSchema
+  recordedHead: GitObjectIdSchema,
+  remoteTarget: MissionRemoteTargetSchema.optional()
 })
 export type MissionIntegration = z.infer<typeof MissionIntegrationSchema>

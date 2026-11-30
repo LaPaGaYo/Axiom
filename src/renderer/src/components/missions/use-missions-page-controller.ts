@@ -13,6 +13,7 @@ import { planApprovalDescription } from './plan-approval'
 import { createSupervisionActions } from './supervision-actions'
 import { createPolicyActions } from './policy-actions'
 import { missionErrorText } from './mission-error-text'
+import { createStartAction } from './start-actions'
 
 export function useMissionsPageController() {
   useTranslation()
@@ -119,18 +120,20 @@ export function useMissionsPageController() {
       setConfirming(false)
     }
   }
+  const start = createStartAction(mutate, confirmAction)
   const missionAction = (action: MissionAction) => {
     if (!selectedId) {
       return
     }
     const params = { missionId: selectedId, reason: `User requested ${action} from Mission Home` }
+    if (action === 'start') {
+      return void start(params)
+    }
     const run = () =>
       mutate(JSON.stringify([action, params]), (id) => {
         switch (action) {
           case 'plan':
             return axiomClient.planMission({ missionId: selectedId }, id)
-          case 'start':
-            return axiomClient.startMission({ missionId: selectedId }, id)
           case 'pause':
             return axiomClient.pauseMission(params, id)
           case 'resume':

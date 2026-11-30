@@ -98,6 +98,7 @@ export async function withFixtureMission(
   options: FixtureTaskOptions & {
     planner?: boolean
     remote?: 'keep' | 'private'
+    manualStart?: boolean
     holdWorkers?: boolean
     restart?: boolean
     runVerification?: boolean
@@ -241,7 +242,9 @@ process.exit(require('node:child_process').spawnSync(process.execPath, [${JSON.s
       planRevisionId: planRevision.id,
       resolver: 'e2e'
     })
-    await desktopCall(first.page, 'axiom.mission.start', { missionId: mission.id })
+    if (!options.manualStart) {
+      await desktopCall(first.page, 'axiom.mission.start', { missionId: mission.id })
+    }
     if (process.platform !== 'win32') {
       receiptTimer = setInterval(
         () => recordHeadlessFixtureReceipts(userData, mission.id, ledgerPath),

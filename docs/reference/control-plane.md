@@ -541,13 +541,27 @@ D92 j：开始与收尾各抓取目标分支的远端对应分支，集成分支
 
 基线事件仍叫 `integration.base_created` / `integration.base_reused`。没有对应分支时 after 恰为 `{ sha }`；有时增加 `target: { ref, remote, branch, head, ahead, behind }`，ref 为完整 tracking ref、head 为抓到提交，仅在 ahead 非零且已确认时再带 `acknowledgedLocalAhead: true`。
 
-收尾先照旧核对集成头与审计，然后解析并再次抓取。成功后以抓到提交为 targetHead 做原祖先检查；本地独有提交不阻塞，远端独有提交导致 `target_branch_moved`。显式上游缺失记录 `target_branch_not_found`；fallback 缺失回原本地路径。有对应分支的 ready、target_branch_moved、completion_gate_failed、上游缺失的 target_branch_not_found，以及记录事务改写的 integration_head_unexpected 都带可选 `targetRef`（非空完整 tracking ref）。早于解析的集成头拒绝与没有对应分支的记录不增加字段。读模型与 CompletionReport 不改。
+收尾先照旧核对集成头与审计，然后解析并再次抓取。成功后以抓到提交为 targetHead 做原祖先检查；本地独有提交不阻塞，远端独有提交导致 `target_branch_moved`。显式上游缺失记录 `target_branch_not_found`；fallback 缺失回原本地路径。有对应分支的 ready、target_branch_moved、completion_gate_failed、上游缺失的 target_branch_not_found，以及记录事务改写的 integration_head_unexpected 都带可选 `targetRef`（非空完整 tracking ref）。早于解析的集成头拒绝与没有对应分支的记录不增加字段。CompletionReport 不改；Mission 的 integration 读模型由 REMOTE-1b 带出启动时记录的远端目标。
 
 收尾抓取失败抛出固定句子 `The remote target could not be fetched during finalization: <failure>.`，由现有 outbox 三次尝试后记录 `finalization_unavailable`，下轮调度再次尝试。页面只显示 finalization_unavailable，带 failure 词的固定句子留在 effect 的 last error。停留 FINALIZING 就每轮抓取；挂起的 fetch 每次尝试最多一分钟（锁竞争可按内核规则重试）。
 
 交付不变：任何 remote 仍导致 `remote_configured`，交付前抓取属于 REMOTE-2a。本 Task 不 push、不建 PR、不改 Mission 状态机、不加停止原因、不改报告、CLI、renderer 或内核；不在规划或执行中 fetch，也不把远端提交合入集成分支（REMOTE-5）。
 
-已知限制：有 origin 时即便目标从未推送，origin 不可达也无法开始；无上游只试 origin。页面尚不能发送 acknowledgement（REMOTE-1b），所以 target_local_ahead 在页面还没有继续入口。旧 build 不能读取带 targetRef 的严格记录。远端自己打印 git 的缺分支措辞会被当成缺分支。无对应分支的行为、调用参数与持久记录保持原样。
+已知限制：有 origin 时即便目标从未推送，origin 不可达也无法开始；无上游只试 origin。页面在 target_local_ahead 后由确认框发送 acknowledgement（REMOTE-1b，见下一节），CLI 的 mission start 仍不能发送。旧 build 不能读取带 targetRef 的严格记录。远端自己打印 git 的缺分支措辞会被当成缺分支。无对应分支的行为、调用参数与持久记录保持原样。
+
+### Remote target on the Mission page（REMOTE-1b）
+
+Mission 页的 `start-actions.ts` 第一次仍只发 `{ missionId }`，不预判本地与远端的关系。只有 `target_local_ahead` 拒绝的 remote、branch、ahead、behind 通过 zod 校验时才接住它，不显示错误或 toast；等本次页面重读结束，再经原确认框询问本地独有提交不进 Mission、本地分支不变，behind 非零时再说明远端也有本地没有的提交。只有该框的确认按钮发送 `acknowledgeLocalAhead: true`，另有请求 key；取消或 Esc 不发送，不记住选择。无法读懂的拒绝与第二次调用的拒绝仍走原错误路径。
+
+拒绝仍显示 Control Plane 的英文 code 与 detail，不按 code 翻译。data.failure 是 1–40 个小写字母或下划线时，在原文末尾加空格与括号中的 failure 词，规则不依赖 code；不合格式就不加。开始抓取失败能看到类别；收尾抓取失败的记录仍只有 `finalization_unavailable`，不带类别。
+
+`axiom.mission.show` 的可选 `integration.remoteTarget` 从本 Mission 最新的 `integration.base_created` / `integration.base_reused` 审计读取，按 objectKind=mission、objectId=missionId 过滤，用 `getLatestReadModelAudit`，不再扫一次整个审计表。`after.target` 以 `MissionRemoteTargetSchema` 解析，只保留 remote、branch、head、ahead、behind；晋升不遮掉它，较新的基线事件没有有效 target 就省略它，坏数据不抛出。它是最近一次开始时看到的远端提交，不是 recordedHead；已有集成分支被沿用时，两者可以不同。旧读模型缺这个键，旧版本的普通对象 schema 读者丢掉这个键。
+
+`MissionRemoteTarget.tsx` 在 Integration 的 recordedHead 之后列三项：远端 remote/branch、启动时远端提交（七位，title 完整）、启动时本地分支的 ahead/behind；两者为零就说同一提交，ahead 在前、behind 在后，后者提醒 Planner 读本地分支。Finalization 有 `targetRef` 时在目标分支与目标头之间显示 Compared with，值原样；上游缺失的停止说明改说远端找不到上游，没有 ref 时保留原本地措辞。
+
+Mission Home 的停止待处理项也以 targetRef 区分：`target_branch_moved` 的句子列出比较所用的 ref 与远端提交；`target_branch_not_found` 说目标的上游在远端不存在、列出 ref，并要求在远端恢复或纠正上游。没有 targetRef 的两句与另三个原因的句子保持原样。
+
+确认框的数字属于被拒绝的那次调用；确认会再次抓取，确认的是“本地提交不进来”，不是特定数量，Integration 显示实际记录的结果。远端事实只属于最近一次开始，运行中不刷新；REMOTE-1a 之前或无远端对应分支的 Mission 不显示。Planner 仍读本地，behind 非零时规划可能基于比启动点旧的代码。框内不写本地分支名；新文案只有 en/zh，其余五种语言回落英文。CLI、远端提交合入集成分支、push、PR 与交付不在此变更内。
 
 ### Completion report（M4-10）
 

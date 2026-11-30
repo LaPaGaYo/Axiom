@@ -51,7 +51,8 @@ export function finalizationGateLabel(id: FinalizationGateItem['id']): string {
 }
 
 export function finalizationStopLabel(
-  reason: Extract<FinalizationOutcome, { outcome: 'stopped' }>['reason']
+  reason: Extract<FinalizationOutcome, { outcome: 'stopped' }>['reason'],
+  targetRef?: string
 ): string {
   switch (reason) {
     case 'target_branch_moved':
@@ -60,6 +61,12 @@ export function finalizationStopLabel(
         'The target branch has commits the integration branch does not contain'
       )
     case 'target_branch_not_found':
+      if (targetRef) {
+        return translate(
+          'missions.stopTargetUpstreamNotFound',
+          'The upstream branch of the target was not found on the remote'
+        )
+      }
       return translate('missions.stopTargetBranchNotFound', 'The local target branch was not found')
     case 'integration_head_unexpected':
       return translate(

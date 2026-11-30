@@ -20867,7 +20867,19 @@
     "providerNotCertified": "Not certified, or only provisional while this policy allows only certified combinations.",
     "providerDisallowed": "Not allowed by this policy.",
     "providerTierTooLow": "Not certified for this role or risk level.",
-    "providerAccountCooldown": "The selected account is waiting after a usage limit. The policy does not change this."
+    "providerAccountCooldown": "The selected account is waiting after a usage limit. The policy does not change this.",
+    "startWithoutLocal": "Start without local commits",
+    "startLocalAhead": "The local target branch has {{ahead}} commit(s) that {{remote}}/{{branch}} does not have. This Mission starts from the remote branch: those commits are not part of it, and the local branch is not changed.",
+    "startLocalBehind": "{{remote}}/{{branch}} also has {{behind}} commit(s) that the local branch does not have.",
+    "startKeepPlanned": "Do not start",
+    "remoteTarget": "Remote target",
+    "remoteTargetHead": "Remote commit at start",
+    "remoteTargetLocal": "Local branch at start",
+    "remoteTargetLocalSame": "At the same commit as the remote branch",
+    "remoteTargetLocalAhead": "{{ahead}} local commit(s) are not part of this Mission",
+    "remoteTargetLocalBehind": "{{behind}} commit(s) behind the remote branch; the Planner reads the local branch",
+    "finalizationTargetRef": "Compared with",
+    "stopTargetUpstreamNotFound": "The upstream branch of the target was not found on the remote"
   },
   "terminal": {
     "sessionSaveFailure": {
