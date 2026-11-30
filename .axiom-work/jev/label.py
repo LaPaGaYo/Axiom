@@ -52,6 +52,69 @@ BACKFILL = {
 }
 
 FULL = {
+    ('REMOTE-2b', '2'): {
+        'verdict': 'VERIFIED',
+        'reason': 'attempt 2 of two, on top of attempt 1: every text a model or a person wrote is now redacted '
+        'alone (redactContext, then the redactString of the kernel), then cut, then fenced, and the assembled '
+        'body is not redacted again, so a redaction rule that matches across a line end can no longer take a '
+        'fence line; the title line is redacted before its cut; both cuts use the surrogate-safe slice of the '
+        'kernel; the step sends what the text function answers and names no redactor; four unit tests (three on '
+        'the body handed to the fake provider, with a helper that follows the CommonMark rule for a closing '
+        'fence, one on the cuts); the launcher verification passed (127 assertions); on the host, with the two '
+        'files of attempt 1 written back the four new titles fail at an assertion; the red check against main '
+        '(nine red titles fail at an assertion, twenty-nine control titles pass); stand-ins for gh and glab '
+        'first on PATH were never called; every tracked Mission spec passed; the verifier read the whole change '
+        'of attempt 2. The Task as a whole: after the pushed settle the same deliver call opens a pull or merge '
+        'request from the integration branch to the counterpart branch; the platform is taken only by the '
+        'address of origin or by a sign-in the user configured; the sign-in is asked before anything is sent; '
+        'title and body are a pure function of the approved report, read again and checked by its sha256; the '
+        'createReview of the kernel adapter is called directly and an existing review is reused; one audit row '
+        'per result with one of eight fixed words when nothing was opened, and nothing a platform said is '
+        'stored; the Approval stays CONSUMED and the Mission AWAITING_MERGE either way; asking again with the '
+        'same Approval retries only the review step; thirty-eight titles in five files under both runners; the '
+        'union script failed 0; no existing test file changed; no other model CLI called',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'no test contacts a real hosting platform; only GitHub on github.com is recorded as verified; the '
+            'trial with a real account waits for the consent of Henry',
+            'a pattern that would only match across two texts is not redacted, for example a private key whose '
+            'begin marker is in one text and whose end marker is in another',
+            'the redacted flag of the audit row is also true when the changed text was then left out of the '
+            'body for the size cap',
+            'redactReviewText is still exported although only its own file uses it',
+            'the page has no button for the review yet; the buttons and an always offered deliver again come '
+            'with M4-11b',
+            'an opened review is not updated or read back; that is REMOTE-3',
+            'mission-controller.ts is at its cap of 290 lines; the next Task that adds a method must split it '
+            'first',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+    },
+    ('REMOTE-2b', '1'): {
+        'verdict': 'NEEDS_FIX',
+        'reason': 'the launcher verification passed (121 assertions) and the host check passed (both runners, '
+        'stand-ins for gh and glab never called, the red check against main, every tracked Mission spec); the '
+        'verifier then read every file and found one defect whose cause is the brief, not the candidate: '
+        'deliverable 5 told the Worker to redact the assembled body, after every text had been fenced, and two '
+        'rules of the kernel redactor match across a line end - a labelled value and a line that sets an '
+        'upper-case name - so a text that ends with a label, or whose last line is NAME=, took its own closing '
+        'fence with it and the next text stood outside any code block as live Markdown; the candidate '
+        'implemented what the brief said; no verifier fix of product code - the defect went back to the Worker '
+        'as attempt 2 on the same branch with an addendum',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'a brief that applies a transformation to an assembled structure should transform the parts before '
+            'assembling, and the patterns of a reused function should be read for matches across a line end',
+            'a stand-in that only passes format and lint proves the pins and the caps, not the behaviour',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+    },
     ('M3-09-4c-2d', '2'): {
         'verdict': 'VERIFIED',
         'reason': 'attempt 2 of two, on top of attempt 1: the two new selects of the Providers form accept only a '
