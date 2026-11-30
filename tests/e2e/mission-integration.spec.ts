@@ -191,15 +191,7 @@ test('M4-2b: a verified Task is integrated and its dependent Task runs from the 
       )
       expect(missionShow.integration).toEqual({
         branch: `axiom/integration/${mission.id}`,
-        recordedHead: head2,
-        // REMOTE-1b: this scene keeps the fixture as origin, so the start recorded a remote target.
-        remoteTarget: {
-          remote: 'origin',
-          branch: 'main',
-          head: FIXTURE_COMMIT,
-          ahead: 0,
-          behind: 0
-        }
+        recordedHead: head2
       })
       await expect
         .poll(
@@ -341,12 +333,6 @@ test('M4-2b: a verified Task is integrated and its dependent Task runs from the 
       ).rejects.toMatchObject({
         code: 'delivery_stopped'
       })
-      git(['-C', clone, 'remote', 'remove', 'origin'])
-      await expect(
-        desktopCall(page, 'axiom.mission.deliver', deliveryParams)
-      ).rejects.toMatchObject({
-        code: 'delivery_stopped'
-      })
       expect(git(['-C', clone, 'rev-parse', 'refs/heads/main'])).toBe(FIXTURE_COMMIT)
       const stoppedPending = MissionPendingResponseSchema.parse(
         await desktopCall(page, 'axiom.mission.pending', { missionId: mission.id })
@@ -401,7 +387,6 @@ test('M4-2b: a verified Task is integrated and its dependent Task runs from the 
     },
     {
       taskIds: ['T01', 'T04'],
-      remote: 'keep',
       acceptanceCriteria: [passing],
       holdWorkers: true,
       runVerification: true,

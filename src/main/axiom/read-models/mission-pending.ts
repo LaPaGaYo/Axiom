@@ -18,12 +18,27 @@ import { missionSince } from './pending-since'
 import { missionFinalization, finalizationSummary } from './finalization-reads'
 import { latestDeliveryApproval } from '../approval/delivery-approval'
 import { deliveryStop } from './delivery-stop'
+import { awaitingMerge } from './awaiting-merge'
 
 function missionItem(ctx: WaitingContext, pending: PendingItems): MissionPendingItem[] {
   const { mission, store } = ctx
+  if (mission.status === 'AWAITING_MERGE') {
+    return [
+      pending.item({
+        kind: 'mission',
+        objectId: mission.id,
+        blocking: true,
+        actions: ['axiom.mission.cancel'],
+        ...awaitingMerge(store, mission)
+      })
+    ]
+  }
   if (mission.status === 'READY_FOR_APPROVAL') {
     const approval = latestDeliveryApproval(store, mission.id)
     const record = missionFinalization(store, mission.id)
+    const remoteDelivery = record?.targetRef
+      ? ` This delivery pushes the integration branch to the remote; target counterpart ${record.targetRef}.`
+      : ''
     if (
       approval?.status === 'GRANTED' &&
       record?.outcome === 'ready' &&
@@ -45,7 +60,7 @@ function missionItem(ctx: WaitingContext, pending: PendingItems): MissionPending
               blocking: true,
               actions: ['axiom.mission.cancel'],
               since: granted.createdAt,
-              summary: `Delivery approved to ${record.targetBranch}: integration ${record.integrationHead?.slice(0, 7)}, target ${record.targetHead?.slice(0, 7)}, report ${record.reportArtifactId}.`,
+              summary: `Delivery approved to ${record.targetBranch}: integration ${record.integrationHead?.slice(0, 7)}, target ${record.targetHead?.slice(0, 7)}, report ${record.reportArtifactId}.${remoteDelivery}`,
               ...stopped
             })
           ]
@@ -62,7 +77,7 @@ function missionItem(ctx: WaitingContext, pending: PendingItems): MissionPending
             blocking: true,
             actions: ['axiom.mission.cancel'],
             since: approval.createdAt,
-            summary: `Delivery to ${record.targetBranch}: integration ${record.integrationHead?.slice(0, 7)}, target ${record.targetHead?.slice(0, 7)}, report ${record.reportArtifactId}; approval expires ${approval.expiresAt}.`
+            summary: `Delivery to ${record.targetBranch}: integration ${record.integrationHead?.slice(0, 7)}, target ${record.targetHead?.slice(0, 7)}, report ${record.reportArtifactId}; approval expires ${approval.expiresAt}.${remoteDelivery}`
           })
         ]
       : []

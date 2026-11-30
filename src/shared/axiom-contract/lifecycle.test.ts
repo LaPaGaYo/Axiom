@@ -95,7 +95,8 @@ describe('transition tables', () => {
     EXECUTING: ['REPLANNING', 'FINALIZING'],
     REPLANNING: ['EXECUTING'],
     FINALIZING: ['READY_FOR_APPROVAL', 'EXECUTING'],
-    READY_FOR_APPROVAL: ['COMPLETED', 'FINALIZING']
+    READY_FOR_APPROVAL: ['COMPLETED', 'FINALIZING', 'AWAITING_MERGE'],
+    AWAITING_MERGE: ['COMPLETED']
   }
   const taskRows: Record<string, string[]> = {
     DEFINED: ['READY'],

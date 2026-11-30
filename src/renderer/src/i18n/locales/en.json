@@ -20529,6 +20529,7 @@
       "REPLANNING": "Replanning",
       "FINALIZING": "Finalizing",
       "READY_FOR_APPROVAL": "Awaiting delivery approval",
+      "AWAITING_MERGE": "Awaiting merge",
       "COMPLETED": "Completed",
       "PAUSED": "Paused",
       "BLOCKED": "Blocked",

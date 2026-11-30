@@ -7,11 +7,16 @@ const Stop = z.object({
   targetBranch: z.string(),
   reason: z.enum([
     'target_checked_out',
-    'remote_configured',
+    'target_remote_unavailable',
+    'push_failed',
     'signature_verification_required',
     'integration_head_unexpected'
   ]),
-  worktreePath: z.string().optional()
+  worktreePath: z.string().optional(),
+  failure: z
+    .string()
+    .regex(/^[a-z_]{1,40}$/)
+    .catch('unknown')
 })
 
 export function deliveryStop(
@@ -35,10 +40,11 @@ export function deliveryStop(
   ) {
     return undefined
   }
-  const { targetBranch, worktreePath, reason } = stop.data
+  const { targetBranch, worktreePath, reason, failure } = stop.data
   const summaries = {
     target_checked_out: `Target branch ${targetBranch} is checked out at ${worktreePath}. Free the branch there before delivering again with the same approval.`,
-    remote_configured: `Target branch ${targetBranch}: this repository has a remote; delivery by pull request is not available yet.`,
+    target_remote_unavailable: `The remote counterpart of target branch ${targetBranch} could not be fetched (${failure}). The same approval can be used once the remote is reachable.`,
+    push_failed: `The push of the integration branch was not confirmed (${failure}). Delivering again with the same approval is safe.`,
     signature_verification_required: `Target branch ${targetBranch}: this repository demands verified signatures for merges; the integration commits are unsigned.`,
     integration_head_unexpected: `Target branch ${targetBranch}: the integration branch is not at its recorded commit.`
   }

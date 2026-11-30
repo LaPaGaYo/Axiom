@@ -28,7 +28,9 @@ export function assertMissionStartable(ctx: ControllerContext, missionId: string
       other.id !== missionId &&
       (other.repoId === mission.repoId || other.repoPath === mission.repoPath) &&
       other.targetBranch === mission.targetBranch &&
-      (['EXECUTING', 'REPLANNING', 'FINALIZING', 'READY_FOR_APPROVAL'].includes(other.status) ||
+      (['EXECUTING', 'REPLANNING', 'FINALIZING', 'READY_FOR_APPROVAL', 'AWAITING_MERGE'].includes(
+        other.status
+      ) ||
         (['PAUSED', 'BLOCKED'].includes(other.status) &&
           // Nested or missing history cannot prove that execution never started.
           !['DRAFT', 'ANALYZING', 'PLAN_REVIEW', 'PLANNED'].includes(other.previousStatus ?? '')))

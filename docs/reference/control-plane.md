@@ -545,7 +545,7 @@ D92 j：开始与收尾各抓取目标分支的远端对应分支，集成分支
 
 收尾抓取失败抛出固定句子 `The remote target could not be fetched during finalization: <failure>.`，由现有 outbox 三次尝试后记录 `finalization_unavailable`，下轮调度再次尝试。页面只显示 finalization_unavailable，带 failure 词的固定句子留在 effect 的 last error。停留 FINALIZING 就每轮抓取；挂起的 fetch 每次尝试最多一分钟（锁竞争可按内核规则重试）。
 
-交付不变：任何 remote 仍导致 `remote_configured`，交付前抓取属于 REMOTE-2a。本 Task 不 push、不建 PR、不改 Mission 状态机、不加停止原因、不改报告、CLI、renderer 或内核；不在规划或执行中 fetch，也不把远端提交合入集成分支（REMOTE-5）。
+REMOTE-2a 已接上交付前的再次抓取与推集成分支，见 Remote delivery 小节；REMOTE-1a 本身不 push、不建 PR、不改报告、CLI、renderer 或内核，不在规划或执行中 fetch，也不把远端提交合入集成分支（REMOTE-5）。
 
 已知限制：有 origin 时即便目标从未推送，origin 不可达也无法开始；无上游只试 origin。页面在 target_local_ahead 后由确认框发送 acknowledgement（REMOTE-1b，见下一节），CLI 的 mission start 仍不能发送。旧 build 不能读取带 targetRef 的严格记录。远端自己打印 git 的缺分支措辞会被当成缺分支。无对应分支的行为、调用参数与持久记录保持原样。
 
@@ -628,9 +628,9 @@ READY_FOR_APPROVAL 的最新 delivery Approval 为 GRANTED 且 hash 匹配当前
 
 ⑥ 失败时，同一事务以 requestDeliveryApproval 为相同 hash 请求新的 72 小时 PENDING，并写 `approval.lapsed`（actor=MissionController、objectKind=approval、objectId=旧 id，before.status，after 的 id / inputsHash / expiresAt / replacedBy）；旧 GRANTED 不变。提交后才抛 `approval_expired {approvalId, replacedBy}`，不会回滚请求，也不自动交付。相同 request id 重试仍执行，旧 id 此后在⑤被 approval_stale 拒绝；人须批准新的 id。没有新增 GRANTED 出边：它只能 CONSUMED（D70、D92）。
 
-通过后依次读取本机 repository 路径、`git remote` 的名字、集成头、目标头（rev-parse --verify --quiet refs/heads/<targetBranch>^{commit}，退出码 1 表示不存在）；其它读取错误返回 `delivery_unavailable {missionId, approvalId, reason:'git_unreadable'}`，不新增审计或写 git。四种停止按执行顺序是：`remote_configured`（有任一 remote）、`integration_head_unexpected`（集成头不等于报告记录）、目标检查和无需移动检查之后的 `signature_verification_required`、意图落库后分支 CAS 返回的 `target_checked_out`。前三种停止不调用分支写入函数，检出停止只读引用后拒绝写。
+通过后读取本机 repository 路径与集成头，先核对集成头是否等于报告记录，再解析远端对应分支。REMOTE-2a 起 `remote_configured` 停止已移除：没有对应分支且收尾未记 targetRef 才走本地路径，读取目标头（rev-parse --verify --quiet refs/heads/<targetBranch>^{commit}，退出码 1 表示不存在）；其它读取错误返回 `delivery_unavailable {missionId, approvalId, reason:'git_unreadable'}`。本地三种停止依次是 `integration_head_unexpected`、目标检查和无需移动检查之后的 `signature_verification_required`、意图落库后分支 CAS 返回的 `target_checked_out`；前两种不调用分支写入函数，检出停止只读引用后拒绝写。
 
-每次停止经 `MissionController.settleDelivery` 事务写一条共用事件名 `mission.delivery_stopped`：actor=MissionController、objectKind=mission、objectId=missionId、before=null、after={approvalId, reason, targetBranch, via, worktreePath?}，提交后抛 `delivery_stopped {missionId, approvalId, reason, targetBranch, worktreePath?}`。Mission 仍 READY_FOR_APPROVAL、Approval 仍 GRANTED。pending 在该 Approval 的 grant 之后存在停止事件时显示最新一条：kind=mission、reason=delivery_stopped、blocking=true、唯一 action=axiom.mission.cancel、since=停止时间；否则保持原 delivery_approved 项。summary 给目标分支及原因：remote 尚无 PR 交付；签名要求与无签名的集成提交；集成分支偏离记录；或检出它的工作树路径。人检查集成分支 / 仓库设置；检出的分支须先在相应工作树释放，再用同一 Approval 交付。手工合并也改变目标头，会触发下一段的重新收尾与批准。
+每次停止经 `MissionController.settleDelivery` 事务写一条共用事件名 `mission.delivery_stopped`：actor=MissionController、objectKind=mission、objectId=missionId、before=null、after={approvalId, reason, targetBranch, via, worktreePath?}，提交后抛 `delivery_stopped {missionId, approvalId, reason, targetBranch, worktreePath?}`。Mission 仍 READY_FOR_APPROVAL、Approval 仍 GRANTED。pending 在该 Approval 的 grant 之后存在停止事件时显示最新一条：kind=mission、reason=delivery_stopped、blocking=true、唯一 action=axiom.mission.cancel、since=停止时间；否则保持原 delivery_approved 项。summary 给目标分支及原因：签名要求与无签名的集成提交；集成分支偏离记录；或检出它的工作树路径。人检查集成分支 / 仓库设置；检出的分支须先在相应工作树释放，再用同一 Approval 交付。手工合并也改变目标头，会触发下一段的重新收尾与批准。
 
 只有目标变化触发 D70 第 2 条：目标不存在（`target_branch_not_found`）或不等于 ready.targetHead（`target_branch_moved`），settleDelivery 同事务执行 READY_FOR_APPROVAL → FINALIZING，mission.status 带相应 reason；提交后请求 stage_change scheduler round，再抛 `delivery_inputs_changed {missionId, approvalId, reason}`。这适用于目标已被人移到 integrationHead 的情况。现有 requestFinalization 入队 mission.finalize（60 秒 sweep 兜底），旧收尾记录在新 entry 后不可见；执行器再收尾，ready 时请求新的 PENDING，即使报告 hash 一样，旧 Approval 也不是最新而被 approval_stale 拒绝。旧行仍 GRANTED。目标已偏离集成分支则收尾停止，M4-6b 前只能取消，交付不对齐它。
 
@@ -644,7 +644,34 @@ READY_FOR_APPROVAL 的最新 delivery Approval 为 GRANTED 且 hash 匹配当前
 
 停止、退回收尾、started、completed 的每个写事务先重复①–⑤，不重查 expiry；如果读写 git 时 Mission 被取消、暂停、阻塞，或 Approval / 报告改变，写事务不做改变，返回相应检查的拒绝。若分支已经写入，Mission 仍不完成、Approval 仍 GRANTED，started 是 Axiom 此次动作的持久记录；取消就保留现状，其它情况需再次收尾和批准。记录阶段不再读 git，写后毫秒间的外部移动不会被发现。
 
-限制：有 remote 的仓库完全不交付（0.1 是否也可本地快进待 Henry 决定）；不 push / fetch / 用远程，不开 PR。不移动检出的目标分支（main 通常正被检出）；Git 不把 rebase / bisect 中的分支报告为 checked out，读取后才发生的 checkout 也无法阻止本次移动。手工合入到 integrationHead 仍须第二次收尾和 Approval（是否直接完成待 Henry）。不实现 started 后崩溃的恢复：同 request id 的未完成调用重试由既有收据机制报 operation_unknown；进程内集合不跨进程。到期、失效、取消遗留的 GRANTED 保持原态，新增出边待 Henry；没有 timer / sweep / effect 自动过期或交付，restart recovery 不认识交付（ARCHITECTURE §16.1，M4-4）。拒绝没有收据，相同 request id 重试会重做并再次记录停止。旧严格 Approval 合同拒绝含两个新增字段的消费行。完成不清理任何工作树、分支或引用。不写第二份报告：已有报告的 commits.integrationHead 就是快进的最终提交，事实留在消费 Approval 与审计（验证者本 Task 的决定，报 Henry；计划中的旧说明由 planner 合入时改）。delivery_approved / delivery_stopped 暂是普通文本 reason，只有 cancel，交付按钮等 M4-11。
+限制：本地路径不使用远端；仓库另有 remote 而目标没有对应分支也可本地交付，远端路径见 REMOTE-2a，PR 仍未实现。不移动检出的目标分支（main 通常正被检出）；Git 不把 rebase / bisect 中的分支报告为 checked out，读取后才发生的 checkout 也无法阻止本次移动。手工合入到 integrationHead 仍须第二次收尾和 Approval（是否直接完成待 Henry）。不实现 started 后崩溃的恢复：同 request id 的未完成调用重试由既有收据机制报 operation_unknown；进程内集合不跨进程。到期、失效、取消遗留的 GRANTED 保持原态，新增出边待 Henry；没有 timer / sweep / effect 自动过期或交付，restart recovery 不认识交付（ARCHITECTURE §16.1，M4-4）。拒绝没有收据，相同 request id 重试会重做并再次记录停止。旧严格 Approval 合同拒绝含两个新增字段的消费行。完成不清理任何工作树、分支或引用。不写第二份报告：已有报告的 commits.integrationHead 就是快进的最终提交，事实留在消费 Approval 与审计（验证者本 Task 的决定，报 Henry；计划中的旧说明由 planner 合入时改）。delivery_approved / delivery_stopped 暂是普通文本 reason，只有 cancel，交付按钮等 M4-11。
+
+### Remote delivery（REMOTE-2a）
+
+交付先通过原 ApprovalGateway 检查、读取 repository 与集成头，并核对 ready.integrationHead。随后 resolveTargetRemote：无对应分支且记录无 targetRef，走上述本地路径；对应分支的 ref 等于记录的 targetRef，走远端路径；其它情况（出现、消失或换 ref）以 `target_remote_changed` 退回 FINALIZING，拒绝 delivery_inputs_changed。解析或抓取之后的本地读取抛 integration_base_unavailable 时，这里转为 delivery_unavailable / git_unreadable，不带原错误。
+
+远端路径按序：① fetchTargetRemote 再取目标那一条，失败以 target_remote_unavailable 停止（沿用七个 fetch failure 词）；缺失以 target_branch_not_found 退回收尾，提交不等于 ready.targetHead 以 target_branch_moved 退回。② 目标已等于集成头则直接 up_to_date、消费批准并 COMPLETED，不推送、不快进本地同名分支。③ 先记 mission.delivery_started，after 在原字段外带 remote 与 branch（目的分支短名 axiom/integration/<missionId>）。④ 推送并读取逐 ref 答复。⑤ 成功在一个 controller 写事务消费 Approval（outcome=pushed，approval.consumed.after 带 remote、branch），READY_FOR_APPROVAL → AWAITING_MERGE，reason=pushed；失败记 mission.delivery_stopped，拒绝 delivery_stopped / push_failed，after 与 refusal.data 都带 failure，Mission 仍 READY_FOR_APPROVAL，Approval 仍 GRANTED 可再用。远端路径不读取 merge.verifySignatures，合并在托管平台发生。
+
+唯一推送命令为 `git <withHooklessGit hooks> -c push.followTags=false push --porcelain --no-recurse-submodules -- <remote> <approved commit>:refs/heads/axiom/integration/<missionId>`。source 是本次已核对的提交 id，不是分支名；destination 为 integrationHeadRef 的完整引用。withHooklessGit：timeout 120 000 ms、confine false；gitExecFileAsync 由 retryOnGitLockContention 包住，锁竞争只能重复这一个幂等命令。内核关闭交互提示，不运行仓库 pre-push hook；不强推、不设上游、不带标签、不递归子模块、不推其它引用、不删或改名任何远端引用。
+
+纯函数 deliveryPushAnswer 只读字符串（Buffer 与其它值按空文本），先判超时，再找 stdout 第二个 tab 字段以冒号加目的完整 ref 结尾的三字段行。标记 `*`、`=`、空格才算 pushed，退出码 0 本身不是证据；`!` 按下表判断，其它标记直接 unknown。没有匹配行才读 stderr：先判权限，再用 fetchFailureDetail 的三类；reference_lock、local_reference 与未识别文本都为 unknown。
+
+| failure | 识别方式 |
+|---|---|
+| `timeout` | GitCommandTimeoutError；即使已有成功 ref 行也优先。 |
+| `non_fast_forward` | `!` 行 summary 以 `[rejected] (non-fast-forward)` 或 `[rejected] (fetch first)` 开头。 |
+| `rejected` | 其它 `!`，包括服务端 hook、保护分支与名称冲突。 |
+| `permission` | 无 ref 行；GitHub 的 `remote: Permission to … denied to ….`、`ERROR: Permission to … denied to ….` 或只读 key 句子。 |
+| `authentication` | 无 ref 行且未命中 permission；fetchFailureDetail 的认证失败或 publickey 拒绝。 |
+| `unreachable` | 同上，解析主机失败、连接失败、连接超时等网络措辞。 |
+| `repository` | 同上，仓库不存在或不是 Git 仓库的措辞。 |
+| `unknown` | 其它标记、不可读文本、空输出、未知失败、只在 fetch 中有意义的本地引用错误。 |
+
+pushDelivery 的 catch 截住 git 原错误与 stdout / stderr；只让固定词离开，不把输出、地址、cause 送进错误、审计、日志或 RPC。失败的待处理项按形状接收 failure（小写字母与下划线，最多 40 字符，其余 unknown），target_remote_unavailable 说明取不到对应分支、远端可达后可再用同一批准，push_failed 说明未确认推送、同一批准重试安全。批准前的 pending / granted 句子在 ready 有 targetRef 时说明交付会推集成分支，并列出该 tracking ref；本地两句话不变。
+
+AWAITING_MERGE 非终态：合同允许 COMPLETED、PAUSED、BLOCKED、FAILED、CANCELED，PAUSED / BLOCKED 可恢复到它；占用 repository 与 targetBranch，第二个 Mission 无法开始。待处理视图有一个 blocking 的 awaiting_merge，since 为批准的 executedAt，唯一 action 为 axiom.mission.cancel；句子说明分支已推、等人在托管平台合并，消费审计完整时列出 remote/branch 与提交前七位，旧审计缺字段时仍给普通句子。REMOTE-3 前没有自动离开它的路径，实际只能暂停、阻塞、失败或取消；REMOTE-2b 前不开 PR。
+
+限制：批准仍只绑定完成报告，不绑定远端地址或目的地，推送采用当时的仓库配置（包括 pushurl）；批准文案虽列出 tracking ref，批准本身仍只绑定报告。仓库 pre-push 不运行；成功推送会写用户仓库内该分支的 remote-tracking ref，但不写 branch.*。推送每次限时 120 秒；已到远端而答复丢失显示失败，再交付时同提交成为 up to date 并结算。取消等待合并的 Mission 保留远端分支。远端目标已持有集成提交时直接完成，本地同名分支不快进（REMOTE-3）。未知失败为 unknown，权限拒绝只认识 GitHub 措辞。旧 build 读不了包含新状态的数据库；status 为无 CHECK 的文本列且旧版未发布，本次不加 schema 步骤。交付仍只有进程内锁，没有 outbox 或持久锁，写远端与记账间的崩溃仍靠后续交付重试。
 
 ### Scheduler sweep（SWEEP-1）
 
@@ -698,6 +725,7 @@ The unchanged `redactContext` and `detectSecretPatterns` functions and their tes
 状态检查优先：既非 `PLANNED` 也非 `EXECUTING` 返回 `illegal_transition`，data 为 `{ missionId, from: <status>, to: 'EXECUTING' }`；已经 `EXECUTING` 返回 `stale_state`，data 为 `{ missionId, from: 'PLANNED', to: 'EXECUTING', actual: 'EXECUTING' }`。目标被占返回 `mission_target_busy`，data 为 `{ missionId, heldBy: <holding Mission id>, repoPath, targetBranch, reason }`，reason 为 `Mission <holding Mission id> already occupies this repository and target branch.`。仓库不在本机返回 `repository_not_local`，data 为 `{ missionId, repoId, reason }`，reason 为 `The Mission repository must be on this machine before it can start.`。这两类拒绝经已有错误映射保留 code/data，页面显示 code 与 reason；状态、占用或本机检查拒绝时不调用 git、不写审计、Mission 不变。仓库已离开 catalog 时保留 `showRepo` 的错误。
 
 占用规则（原文）：**A Mission occupies its repository and target branch** when its status is `EXECUTING`, `REPLANNING`, `FINALIZING` or `READY_FOR_APPROVAL`, or when it is `PAUSED` or `BLOCKED` and its `previousStatus` is not one of `DRAFT`, `ANALYZING`, `PLAN_REVIEW`, `PLANNED` — so a Mission suspended twice (its `previousStatus` is itself `PAUSED` or `BLOCKED`) and one with no `previousStatus` count as occupying: when the row cannot say, the answer is the careful one. "Same repository" is the same `repoId` OR the same `repoPath`, compared as stored; "same target branch" is the same `targetBranch` string. The Missions are read with the existing `store.listMissions`; no new store method, no SQL. When several Missions occupy the target (possible only for rows written before this rule), `heldBy` is the first in the store's order, whichever that is.
+REMOTE-2a 起，`AWAITING_MERGE` 同样占用仓库与目标分支。
 
 `ensureIntegrationBase` 可接受目标提交或完整 ref（REMOTE-1a）；不传时保持以下本地路径：先读 `refs/heads/axiom/integration/<missionId>`，不存在则读目标分支 HEAD 并 `git branch` 创建；存在时也先确认目标分支存在，再执行 `git merge-base --is-ancestor <existing sha> refs/heads/<targetBranch>`。退出 0 沿用原 SHA；退出 1 返回 `integration_base_unavailable`，消息为 `The integration base is not an ancestor of the target branch.`；其余失败同码、消息为 `Cannot read the integration base.`。两个路径缺少目标都返回 `target_branch_not_found`。不移动、重置或删除分支；失败的分支留给人删除或取消 Mission。检查与 start 分两步，同时开始的两个 Mission 可能都先得到分支和基线审计，其中一个在事务内被拒且仍为 `PLANNED`，其分支以后仍为目标祖先时可复用。Architecture §16.2 的旧 timeout 映射按下述 runtime-cap 规则解释。
 
