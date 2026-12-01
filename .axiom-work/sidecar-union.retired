@@ -83,3 +83,7 @@ M3-09-4c-2a	M3-09-4c-1	git grep -q "policy.updated" -- src/main/runtime/rpc/meth
 REMOTE-2a	M4-8a	git grep -q -F "remote_configured" -- src/main/axiom/delivery ':(exclude)*.test.ts' ':(exclude)*.test-support.ts'
 REMOTE-2a	M4-8a	git grep -q -F "mission.deliver stops and moves no branch when the repository has a remote or demands verified signatures or the integration head is not the recorded one" -- src/main/axiom src/shared/axiom-contract
 REMOTE-2a	M4-8a	git grep -q -F -e "remote" -- tests/e2e/mission-integration.spec.ts
+# REMOTE-3a (reading the review back, first half of M4-9; D92 d) makes a delivery that is asked again after an opened
+# review read that review once instead of doing nothing, so the REMOTE-2b test whose title said that nothing
+# changes and no provider is asked is replaced by one that expects exactly one read and no second review.
+REMOTE-3a	REMOTE-2b	test "$(git grep -c -F "asking again after an opened review changes nothing and asks no provider" -- src/main/axiom/delivery/mission-deliver-review.test.ts | awk -F: '{s+=$2} END {print s+0}')" -eq 1
