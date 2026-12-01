@@ -93,7 +93,7 @@ it('asking again after the origin became a hosted address opens the review with 
   expect(provider.createReview).toHaveBeenCalledTimes(1)
 })
 
-it('asking again after an opened review changes nothing and asks no provider', async () => {
+it('asking again after an opened review reads it once and opens nothing', async () => {
   const { f } = await pushed()
   await f.r.git('config', 'remote.origin.url', address)
   const provider = arrangeProvider()
@@ -104,18 +104,22 @@ it('asking again after an opened review changes nothing and asks no provider', a
   })
   const response = decided(await f.deliver())
   const events = f.events()
-  const counts = [
-    vi.mocked(getForgeProviderById).mock.calls.length,
-    vi.mocked(isProviderAuthenticated).mock.calls.length,
-    provider.createReview.mock.calls.length
-  ]
+  expect(provider.getReviewForBranch).not.toHaveBeenCalled()
+  provider.getReviewForBranch.mockResolvedValue({
+    provider: 'github',
+    number: 7,
+    state: 'open',
+    status: 'pending',
+    mergeable: 'UNKNOWN',
+    title: 'Review',
+    url: 'https://github.com/example/repository/pull/7',
+    updatedAt: ''
+  })
   expect(decided(await f.deliver())).toEqual(response)
-  expect(f.events()).toEqual(events)
-  expect([
-    vi.mocked(getForgeProviderById).mock.calls.length,
-    vi.mocked(isProviderAuthenticated).mock.calls.length,
-    provider.createReview.mock.calls.length
-  ]).toEqual(counts)
+  expect(provider.createReview).toHaveBeenCalledTimes(1)
+  expect(provider.getReviewForBranch).toHaveBeenCalledTimes(1)
+  expect(f.events('mission.review_observed')).toHaveLength(1)
+  expect(f.events().slice(0, -1)).toEqual(events)
 })
 
 it('a Mission that does not wait to be merged cannot ask again', async () => {

@@ -3,6 +3,8 @@ import { stopHeadlessAttemptWatchers } from './execution/headless-attempt-watche
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { ATTEMPT_RECONCILE_INTERVAL_MS, type RecoveryReport } from './recovery/recovery-service'
 import { sweepExecutingMissions } from './scheduler/mission-sweep'
+import { sweepAwaitingMerge } from './scheduler/review-sweep'
+import { readDeliveryReview } from './delivery/review-read'
 import { isAxiomSchemaNewer } from './schema-support'
 
 export async function startAxiomControlPlane(
@@ -65,9 +67,16 @@ export async function startAxiomControlPlane(
     })
   }
   reconcile()
+  const lastReviewReads = new Map<string, number>()
   plane.attemptReconcileTimer = setInterval(() => {
     reconcile()
     sweepExecutingMissions(plane.store, plane.scheduler)
+    sweepAwaitingMerge(
+      plane.store,
+      (input) =>
+        readDeliveryReview(runtime, plane.missions.recordReview.bind(plane.missions), input),
+      lastReviewReads
+    )
   }, ATTEMPT_RECONCILE_INTERVAL_MS)
   plane.attemptReconcileTimer.unref()
   for (const mission of report.missions) {

@@ -697,17 +697,41 @@ reviewText 是纯函数：标题取 objective 第一个可用行，压缩空白�
 
 原因固定为八词：remote_not_origin 是远端名不符；unsupported_host 是地址没有候选、无候选认领或内核 unsupported_provider；report_unreadable 是报告读取检查失败；not_signed_in 是登录检查失败或内核 auth_required；validation 来自内核 validation；unknown_completion 来自 unknown_completion、timeout 或没有 existingReview 的 already_exists；target_remote_changed 仅在重试时对应 ref 不同或消失；unknown 包含 unknown、push_failed、未知代码与任何未分类异常。review-step 的 catch 不传播 error、cause、stdout、stderr、HTTP body 或 origin 地址，只写固定词；controller 写若被拒也吞掉，不改变交付答复。
 
-MissionController 只新增 recordReview，一个 write 包住 delivery/review-write 的函数。同一个输入可只查资格或带结果写一行：必须 AWAITING_MERGE、该 Mission 最新 delivery Approval 的 id 相符且 CONSUMED / pushed、最新 finalization 为 ready 且 report hash 相符；否则不写。它同时读 Mission 最新 review 事件是否为本批准的 review_opened；是则不再写结果。过程不改 Mission 或 Approval。
+MissionController 只新增 recordReview，一个 write 包住 delivery/review-write 的函数。同一个输入可只查资格或带结果写一行：必须 AWAITING_MERGE、该 Mission 最新 delivery Approval 的 id 相符且 CONSUMED / pushed、最新 finalization 为 ready 且 report hash 相符；否则不写。它同时读 Mission 最新 review 事件是否为本批准的 review_opened；是则不再写打开结果；REMOTE-3a 的观察结果另按下节条件去重写入。过程不改 Mission 或 Approval。
 
-再次调用相同桌面方法与已消费批准 id，先取原 delivery 锁并做上述检查；已有 opened 就原样回答，不读 Git、报告或 provider；否则重新本地 resolveTargetRemote，ref 必须等于 ready.targetRef，不同或没有对应分支记 target_remote_changed。相同则只跑 review，用记录中的 integrationHead、固定分支 head 和该 counterpart 的 base，不 fetch、不 push、不再消费或请求批准。其它 id、Approval 状态与 Mission 状态原封不动交给原 checkDelivery，保留原拒绝代码与 data。文本只由已批准报告决定；重试合法性与结果落盘都在 controller 检查，Mission 已改变时不落结果。
+再次调用相同桌面方法与已消费批准 id，先取原 delivery 锁并做上述检查；已有 opened 就执行 REMOTE-3a 的一次只读读回，再原样回答；否则重新本地 resolveTargetRemote，ref 必须等于 ready.targetRef，不同或没有对应分支记 target_remote_changed。相同则只跑 review，用记录中的 integrationHead、固定分支 head 和该 counterpart 的 base，不 fetch、不 push、不再消费或请求批准。其它 id、Approval 状态与 Mission 状态原封不动交给原 checkDelivery，保留原拒绝代码与 data。文本只由已批准报告决定；重试合法性与结果落盘都在 controller 检查，Mission 已改变时不落结果。
 
 awaiting_merge 保留原句（有目的地审计时含 remote/branch 与提交前七位，否则普通句）、blocking=true、since、唯一 axiom.mission.cancel action。最新 review 行须属于已消费批准：opened 追加 ` A <label> #<number> is open at <url>.`，无 number 或 url 省相应片段，verified=false 在句号前加 ` (on a hosting platform Axiom has not verified)`；label 在 gitlab 为 merge request，其余 pull request。unavailable 追加 ` No <label> was opened (<reason>).`，有 remedy 再加空格、remedy 与句号，然后 ` Delivering again with the same approval retries it; it can also be opened by hand on the hosting platform.`。没有相符行时原句逐字不变。
 
 读取按形状：reason 匹配 ^[a-z_]{1,40}$，否则 unknown；number 为正整数；url 须 http:// 或 https://、字母数字点连字符 hostname、可选数字 port、斜线及无空白后缀；remedy 须 ^[A-Za-z0-9 _>-]{1,80}$。无效可选字段省略，不展示其它字段，不构造链接。批准前 pending 与 granted 仅当 ready 有 targetRef 时，在原远端说明后加 ` A pull or merge request against that branch is then opened where a sign-in for the hosting platform is configured.`；本地句子不变。
 
-限制：0.1 只将 github.com 的 GitHub 记为已验证，其余均未验证；所有测试只用 fake provider，真实账号试用留给所有者首次上手前。对应远端必须 origin；Server、未登录主机手动开。gh / glab 显式 head 未 checkout 的自身行为未试；GitHub / GitLab 在 create 内只复用该 head/base 的 open review，若执行 create 时旧 review 已关闭可开新 review；但本地已有 opened 记录的重试不读回、不重开。三个 REST 适配按 head 查任何状态，closed / merged 也可能 reused。失败 create 的原始输出仍可能由内核 console.warn 写到控制台（不进入 Axiom 的错误、审计或答复）；GitLab 把标题与正文放在 glab 参数列表。
+限制：0.1 只将 github.com 的 GitHub 记为已验证，其余均未验证；所有测试只用 fake provider，真实账号试用留给所有者首次上手前。对应远端必须 origin；Server、未登录主机手动开。gh / glab 显式 head 未 checkout 的自身行为未试；GitHub / GitLab 在 create 内只复用该 head/base 的 open review，若执行 create 时旧 review 已关闭可开新 review；但本地已有 opened 记录的重试只做 REMOTE-3a 的读回、不重开。三个 REST 适配按 head 查任何状态，closed / merged 也可能 reused。失败 create 的原始输出仍可能由内核 console.warn 写到控制台（不进入 Axiom 的错误、审计或答复）；GitLab 把标题与正文放在 glab 参数列表。
 
-锁持有期间可能等非已知主机的 glab 10/30 秒探测、gh 的 SSH 展开 5 秒与库存 30 秒、一次登录检查 30 秒、create 60 秒。内核记住被拒的 GitLab 主机探测五分钟、GitHub Enterprise 库存 miss 一分钟，刚登录后重试可能暂时仍 unsupported_host；checkout 的 origin 解析还可能缓存到进程结束，改地址后须重启才按新地址。pushurl / insteadOf 使推送地址和 origin fetch 地址不同时，分支与 review 可能在不同地方。远端已开而答复丢失会是 unknown_completion 或 unknown，再次 create 可找到它；创建后不更新文本，也不读回 CI、review 或合并（REMOTE-3）。进程内锁和同调用副作用保留，outbox、SourceControlHost 端口与自动重启恢复在 0.1 之后（D87 第 46 件修订）。
+锁持有期间可能等非已知主机的 glab 10/30 秒探测、gh 的 SSH 展开 5 秒与库存 30 秒、一次登录检查 30 秒、create 60 秒。内核记住被拒的 GitLab 主机探测五分钟、GitHub Enterprise 库存 miss 一分钟，刚登录后重试可能暂时仍 unsupported_host；checkout 的 origin 解析还可能缓存到进程结束，改地址后须重启才按新地址。pushurl / insteadOf 使推送地址和 origin fetch 地址不同时，分支与 review 可能在不同地方。远端已开而答复丢失会是 unknown_completion 或 unknown，再次 create 可找到它；创建后不更新文本；后续 tick 或再次交付由 REMOTE-3a 只读地读回 CI、review 与合并状态，合并后完成 Mission 属于 REMOTE-3b。进程内锁和同调用副作用保留，outbox、SourceControlHost 端口与自动重启恢复在 0.1 之后（D87 第 46 件修订）。
+
+### Reading the review back（REMOTE-3a）
+
+`readDeliveryReview` 只读已记录的 review。现有 60 秒 tick 在 `sweepExecutingMissions` 之后调用 `sweepAwaitingMerge`，每个 AWAITING_MERGE Mission 至多五分钟读一次（`via: sweep`）；不在启动的单独 reconcile 中读。最近读的 Map 在 `startAxiomControlPlane` 内创建，离开等待集合就删除，重启后的第一个 tick 可立即读；不持久化配速、不增 timer、不调用 Scheduler。沿用 `shouldHoldSweep` 的 e2e 门；无等待 Mission 时静默。列举失败只警告 `[axiom] Review sweep failed`，单次读拒绝只警告 `[axiom] Review read failed` 与 missionId，不带原错误、不挡其它 Mission。
+
+人再次以已消费的同一 Approval 调用 deliver 时，若调用开始已有 opened，持有原 delivery 进程内锁读一次，不受五分钟限制；若尚未 opened，只重试开 review，本次即使打开也不接着读。tick 不拿该锁，两次读可能重叠，由 controller 的 `review_write` 事务核对和去重。没有额外 outbox effect、RPC、状态、合同字段或表。
+
+顺序是先无结果地调用 recordReview，要求 AWAITING_MERGE、最新 delivery Approval 为本次的 CONSUMED / pushed、ready 报告 hash 对得上；writer 同时返回已打开记录的受支持 provider 和正整数 number。没有资格、没有 opened 或没有 number 时不读不写。再经 integrationRepository 解析本地 repository，询问内核 isProviderAuthenticated；未登录不调用平台，只记 not_signed_in 和 reviewCopy(provider).authInstruction。
+
+已登录时调用打开它的内核 adapter 的 `getReviewForBranch({repoPath, executionHostId:'local', branch:'axiom/integration/<missionId>', linkedReviewNumber:number})`。不用按号读取：四个 adapter 的按号入口把真实失败也压成 null；按分支入口抛出失败，才可区分不能读。null 或返回另一 number 都记 gone，且不留 checks、head 等字段；相同 number 只接受 open/draft/closed/merged，未知 state 按 unreadable。checks 只接受 pending/success/failure/neutral；reviewDecision 只接受 APPROVED/CHANGES_REQUESTED/REVIEW_REQUIRED；mergeable 只接受 MERGEABLE/CONFLICTING/UNKNOWN；headSha 只接受 GitObjectIdSchema，非法可选值省掉。
+
+新事件常量与闭集在 delivery/review-observation.ts，与打开结果模块无值依赖。`mission.review_observed` 的 after 是 `{approvalId, provider, number, state, checks?, reviewDecision?, mergeable?, headSha?, via}`（state 另含 gone）；`mission.review_unreadable` 的 after 是 `{approvalId, provider, number, reason, remedy?, via}`（reason 只为 not_signed_in/unreadable，只有前者带内核 remedy）。两者 actor=MissionController、objectKind=mission、objectId=missionId、before=null。除审计外不改 Mission、Approval 或其它行。
+
+事务仍重验资格，只有最新 review 行是本批准的 opened，且观察的 provider 与 number 相同，才可落盘。再读两个观察事件中最新的一条，同事件且 after 相同（忽略 via，按持久化形状省 undefined、比较不依赖字段顺序）就不写。因此状态不变几天也没有新行，连续未登录或连续 unreadable 也只有一行；观察变化才追加。异步读取期间 Mission 不再等待则结果被拒，调用仍正常结束。
+
+待处理项仍为唯一的 awaiting_merge、原 since、只可 axiom.mission.cancel。最新观察须能按闭集解析、属于当前已消费批准且 number 与最新 opened 相同；否则逐字保留原 opened 句。label、number、url、未验证备注只取 opened 行（GitLab 为 merge request），url 或备注从不取读回值；无 url 省掉地址，gone 既无地址也无备注。
+
+open 保留 ` A <label> #<n> is open at <url>.`；draft 将 is open 换成 `is a draft`。其后按顺序追加：pending/success/failure 分别为 ` Its checks are still running.` / ` Its checks passed.` / ` Its checks failed.`，neutral 或缺字段无句；APPROVED/CHANGES_REQUESTED/REVIEW_REQUIRED 分别为 ` It is approved.` / ` A reviewer requested changes.` / ` A review is still required.`；只有 CONFLICTING 加 ` It conflicts with the target branch.`。失败、要求修改或冲突时最后只加一次 ` Resolve this on the hosting platform, or cancel the Mission.`。
+
+closed 替换 opened 句为 ` The <label> #<n> at <url> was closed without being merged. Reopen it on the hosting platform, or cancel the Mission.`；merged 为 ` The <label> #<n> at <url> is merged.`；gone 为 ` The <label> #<n> is no longer what the hosting platform shows for this branch. Check the branch there, or cancel the Mission.`。unreadable 保留 opened 句后加 ` Its state could not be read (<reason>).`；remedy 符合原有 ^[A-Za-z0-9 _>-]{1,80}$ 才加空格、原文与句号。未验证备注来自 opened，跟在地址之后；无地址时直接跟在编号之后。
+
+任何抛出的值（包含 CLI 输出）、title、读回地址、login、message、updatedAt、mergeStateStatus、conflict summary 都不进结果、审计、日志或答复；不传播错误，不构造链接、不开浏览器，UI 工作仍属 M4-11b。第一次资格读取失败直接返回；之后解析仓库、登录、adapter、字段校验的异常均只留下 unreadable；写被拒也吞掉。
+
+限制：0.1 只有 github.com 上的 GitHub 已验证，所有测试只用 fake、从不接平台。只读记录了 number 的 review，没有记录的 Mission 留给 REMOTE-3b；不即时（五分钟或再次交付）。review decision 只有 GitHub 提供。PAUSED/BLOCKED 不读，恢复等待后再读。GitHub 冲突时内核自身可能在调用内刷新 base 的 remote-tracking ref；本任务不直接发起抓取。GitLab 的 MR 已不存在时会抛错，记 unreadable 而非 gone；Bitbucket、Azure DevOps、Gitea 可能返回同分支的另一 review，按 gone。GitHub 预算偏低也只记 unreadable。merged 仍不完成 Mission（REMOTE-3b）；关闭后由人重开或取消，不开第二个 review；不唤醒 Agent、不自动修复，永不写平台。
 
 ### Scheduler sweep（SWEEP-1）
 

@@ -9,6 +9,7 @@ import { resolveTargetRemote } from '../integration/target-remote'
 import { deliverRemote } from './remote-delivery'
 import type { ReviewArtifacts } from './review-report'
 import { retryDeliveryReview } from './review-retry'
+import { readDeliveryReview } from './review-read'
 
 // ponytail: process-local exclusion only; persisted delivery recovery belongs to M4-4.
 const delivering = new Set<string>()
@@ -41,15 +42,15 @@ export async function deliverMission(
   try {
     const retry = missions.recordReview(input)
     if (retry) {
-      if (!retry.opened) {
-        await retryDeliveryReview(
-          runtime,
-          missions.recordReview.bind(missions),
-          artifacts,
-          input,
-          retry
-        )
-      }
+      await (retry.opened
+        ? readDeliveryReview(runtime, missions.recordReview.bind(missions), input)
+        : retryDeliveryReview(
+            runtime,
+            missions.recordReview.bind(missions),
+            artifacts,
+            input,
+            retry
+          ))
       return { mission: retry.mission, approval: retry.approval }
     }
     const { mission, record } = missions.checkDelivery(input)
