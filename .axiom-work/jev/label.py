@@ -52,6 +52,44 @@ BACKFILL = {
 }
 
 FULL = {
+    ('REMOTE-3a', '1'): {
+        'verdict': 'VERIFIED',
+        'reason': 'one attempt: a Mission that waits to be merged and has a recorded review is read back '
+        'through the kernel adapter that opened it - getReviewForBranch with the recorded number as the linked '
+        'number, never by number; the sign-in is asked first and without one the platform is asked nothing; of '
+        'an answer only enumerated words and a commit id are kept, the provider and the number are those of the '
+        'opened row, and a thrown value is never bound to a name; two audit events (mission.review_observed with '
+        'open, draft, closed, merged or gone, mission.review_unreadable with not_signed_in or unreadable), '
+        'written inside the existing review_write transaction only when the latest observation of the Mission '
+        'does not already say the same; delivering again with the consumed Approval reads once when the review '
+        'was already opened; the existing tick reads each waiting Mission at most every five minutes from a map '
+        'created at start; the waiting item says what was observed and what a person can do; no status, no '
+        'Approval and nothing on the platform changes; twenty-four titles in five files under both runners; the '
+        'launcher verification passed (108 assertions); on the host the red check against main (fifteen red '
+        'titles fail at an assertion, nine control titles pass), stand-ins for gh and glab first on PATH never '
+        'called, every tracked Mission spec; the union script failed 0; one existing test replaced as the brief '
+        'named; no other model CLI called; the verifier read every product and test file',
+        'scope_creep': False,
+        'report_completeness': 3,
+        'followups': [
+            'no test contacts a real hosting platform and no e2e spec reaches the read; the first real read is '
+            'the trial with a real account, which waits for the consent of Henry',
+            'a merged review is shown but does not complete the Mission; that is REMOTE-3b, whose two open '
+            'questions Henry decided on 2026-11-30 after this verification',
+            'when the opened row has no address and the platform is not verified, the note about it stands after '
+            'the number once an observation exists and after the words is open before that; the cause is the '
+            'wording of the brief',
+            'the three lines that hand the read step to the tick are typechecked and read, but no test runs a '
+            'read from the tick',
+            'the brief stated one fact about the adapters wrongly until the final check before dispatch read the '
+            'kernel code again',
+            'awaiting-merge-observed.test.ts compares the actions of the waiting item as a whole list; M4-11b-1 '
+            'changes that list on purpose',
+        ],
+        'failures_caused_by_candidate': [],
+        'failure_labels': [],
+        'label_evidence': [],
+    },
     ('REMOTE-2b', '2'): {
         'verdict': 'VERIFIED',
         'reason': 'attempt 2 of two, on top of attempt 1: every text a model or a person wrote is now redacted '
